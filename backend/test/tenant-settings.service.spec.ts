@@ -1,0 +1,68 @@
+import { TenantSettingsService } from '../src/modules/tenant-settings/tenant-settings.service';
+
+describe('TenantSettingsService', () => {
+  const tenantA = { id: 'tenant-a', slug: 'loja-a' };
+  const tenantB = { id: 'tenant-b', slug: 'loja-b' };
+  const settingsA = {
+    id: 'settings-a',
+    tenantId: 'tenant-a',
+    displayName: 'Loja A',
+    logoUrl: 'https://cdn/logo-a.svg',
+    customDomain: 'loja-a.com.br',
+    primaryColor: '#112233',
+    secondaryColor: null,
+    accentColor: null,
+    faviconUrl: null,
+    socialLinks: { instagram: '@lojaa' },
+    phone: null,
+    whatsapp: null,
+    address: null,
+    description: null,
+    theme: { mode: 'light' },
+    seo: { title: 'Loja A' },
+  };
+
+  it('updates and returns only settings from the authenticated tenant', async () => {
+    const prisma = {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue(tenantA),
+      },
+      tenantSettings: {
+        upsert: jest.fn().mockResolvedValue(settingsA),
+      },
+    };
+    const service = new TenantSettingsService(prisma as never);
+
+    const result = await service.updateForTenant('tenant-a', {
+      displayName: 'Loja A',
+      primaryColor: '#112233',
+    });
+
+    expect(result.tenantSlug).toBe('loja-a');
+    expect(result.displayName).toBe('Loja A');
+    expect(prisma.tenantSettings.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tenantId: 'tenant-a' } })
+    );
+  });
+
+  it('resolves branding by slug or custom domain and never crosses tenants', async () => {
+    const prisma = {
+      tenant: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ ...tenantB, settings: { ...settingsA, tenantId: 'tenant-b' } }),
+      },
+    };
+    const service = new TenantSettingsService(prisma as never);
+
+    const result = await service.getPublicByIdentifier('loja-b.com.br');
+
+    expect(result.tenantSlug).toBe('loja-b');
+    expect(prisma.tenant.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { OR: [{ slug: 'loja-b.com.br' }, { settings: { customDomain: 'loja-b.com.br' } }] },
+      })
+    );
+    expect(result.tenantSlug).not.toBe(tenantA.slug);
+  });
+});
