@@ -1,12 +1,20 @@
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
+import { join } from 'node:path';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const configService = app.get(ConfigService);
+
+  if (!configService.get<string>('S3_BUCKET') && configService.get<string>('NODE_ENV') !== 'production') {
+    app.useStaticAssets(join(process.cwd(), 'uploads', 'mock-s3'), { prefix: '/uploads/mock-s3/' });
+  }
 
   app.use(helmet());
   app.enableShutdownHooks();

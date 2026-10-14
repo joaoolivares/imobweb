@@ -24,6 +24,8 @@ export class VehicleResponseDto {
   chassis!: string | null;
   createdAt!: Date;
   updatedAt!: Date;
+  /** URLs of uploaded media (photos) */
+  mediaUrls: string[] = [];
 }
 
 export class PaginatedVehiclesDto {

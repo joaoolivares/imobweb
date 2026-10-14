@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { FuelType, TransmissionType } from '../vehicle.enums';
 import { VehicleStatus } from '../vehicle-status.enum';
@@ -23,18 +24,21 @@ export class CreateVehicleDto {
   version?: string;
 
   @ApiProperty({ minimum: 1886 })
+  @Type(() => Number)
   @IsInt()
   @Min(1886)
   @Max(2100)
   year!: number;
 
   @ApiProperty({ minimum: 1886 })
+  @Type(() => Number)
   @IsInt()
   @Min(1886)
   @Max(2100)
   modelYear!: number;
 
   @ApiProperty({ minimum: 0 })
+  @Type(() => Number)
   @IsInt()
   @Min(0)
   mileage!: number;
@@ -57,6 +61,7 @@ export class CreateVehicleDto {
   engine?: string;
 
   @ApiPropertyOptional({ minimum: 2, maximum: 6 })
+  @Type(() => Number)
   @IsInt()
   @Min(2)
   @Max(6)
@@ -64,6 +69,7 @@ export class CreateVehicleDto {
   doors?: number;
 
   @ApiProperty({ minimum: 0, description: 'Preço em centavos' })
+  @Type(() => Number)
   @IsInt()
   @Min(0)
   price!: number;

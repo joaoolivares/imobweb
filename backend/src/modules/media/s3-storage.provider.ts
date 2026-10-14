@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   DeleteObjectCommand,
@@ -60,7 +60,7 @@ export class S3StorageProvider implements StorageProvider {
 
   private ensureConfigured(): void {
     if (!this.bucket) {
-      throw new Error('S3_BUCKET is required to use media storage');
+      throw new ServiceUnavailableException('Vehicle image storage is not configured: S3_BUCKET is missing');
     }
   }
 }

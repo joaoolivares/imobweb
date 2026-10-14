@@ -6,4 +6,5 @@ export interface AuthenticatedUser {
   name: string;
   role: Role;
   tenantId: string;
+  idSeller: string;
 }

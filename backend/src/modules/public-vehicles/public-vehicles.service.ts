@@ -16,6 +16,8 @@ export class PublicVehiclesService {
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { publicSlug: slug, status: VehicleStatus.AVAILABLE },
       select: {
+        id: true,
+        tenantId: true,
         publicSlug: true,
         brand: true,
         model: true,
@@ -48,6 +50,11 @@ export class PublicVehiclesService {
     if (!vehicle) {
       throw new NotFoundException('Public vehicle not found');
     }
+
+    await this.prisma.vehicle.update({
+      where: { id_tenantId: { id: vehicle.id, tenantId: vehicle.tenantId } },
+      data: { viewCount: { increment: 1 } },
+    });
 
     return {
       slug: vehicle.publicSlug,

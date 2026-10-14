@@ -9,8 +9,8 @@ import { Role } from '../users/roles.enum';
 type JwtPayload = {
   sub: string;
   email: string;
-  role: string;
-  tenantId: string;
+  role?: string;
+  tenantId?: string;
 };
 
 @Injectable()
@@ -36,16 +36,23 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       where: { id: payload.sub },
     });
 
-    if (!user) {
+    if (!user || !user.isActive) {
       throw new UnauthorizedException();
     }
+
+    const activeTenantId = payload.tenantId ?? user.tenantId;
+    const membership = await this.prisma.tenantMembership.findUnique({
+      where: { userId_tenantId: { userId: user.id, tenantId: activeTenantId } },
+    });
+    if (!membership?.isActive) throw new UnauthorizedException('Merchant access denied');
 
     return {
       id: user.id,
       email: user.email,
       name: user.name,
-      role: user.role as Role,
-      tenantId: user.tenantId,
+      role: membership.role as Role,
+      tenantId: membership.tenantId,
+      idSeller: membership.tenantId,
     };
   }
 }

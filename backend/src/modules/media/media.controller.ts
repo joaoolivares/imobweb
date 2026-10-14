@@ -11,8 +11,9 @@ import {
   UseGuards,
   UseInterceptors,
   Body,
+  UploadedFiles,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser } from '../../common/authenticated-user';
 import { CurrentUser } from '../../common/current-user.decorator';
@@ -61,6 +62,33 @@ export class MediaController {
       throw new BadRequestException('A valid file is required');
     }
     return this.mediaService.upload(user.tenantId, vehicleId, file, dto);
+  }
+
+  @Post('bulk')
+  @Roles(Role.OWNER, Role.ADMIN, Role.MANAGER, Role.SELLER)
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FilesInterceptor('files', 10, {
+      limits: { fileSize: 10 * 1024 * 1024 },
+      fileFilter: (_request, file, callback) => {
+        if (!allowedMimeTypes.has(file.mimetype) || file.mimetype === 'application/pdf') {
+          callback(new BadRequestException('Only image files are supported'), false);
+          return;
+        }
+        callback(null, true);
+      },
+    })
+  )
+  uploadMany(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @UploadedFiles() files: Express.Multer.File[],
+    @Body() dto: CreateMediaDto
+  ): Promise<MediaResponseDto[]> {
+    if (!files?.length) {
+      throw new BadRequestException('At least one image file is required');
+    }
+    return this.mediaService.uploadMany(user.tenantId, vehicleId, files, dto);
   }
 
   @Get()

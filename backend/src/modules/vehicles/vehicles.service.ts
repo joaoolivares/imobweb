@@ -1,20 +1,67 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { StorageProvider, STORAGE_PROVIDER } from '../media/storage-provider';
 import { Role } from '../users/roles.enum';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { ListVehiclesDto } from './dto/list-vehicles.dto';
 import { PaginatedVehiclesDto, VehicleResponseDto } from './dto/vehicle.response.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { VehicleStatus } from './vehicle-status.enum';
+import { VEHICLE_MODELS_BY_BRAND, VehicleBrand } from './vehicle-catalog.enum';
 
 @Injectable()
 export class VehiclesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    public prisma: PrismaService,
+    @Inject(STORAGE_PROVIDER) private storage: StorageProvider
+  ) {}
+
+  getVehicleBrands(): string[] {
+    return Object.values(VehicleBrand);
+  }
+
+  getVehicleModels(brand: string): string[] {
+    const matchingBrand = Object.values(VehicleBrand).find(
+      value => value.toLocaleLowerCase() === brand.toLocaleLowerCase()
+    );
+    return matchingBrand ? [...VEHICLE_MODELS_BY_BRAND[matchingBrand]] : [];
+  }
+
+  public async toVehicleResponse(vehicle: any): Promise<VehicleResponseDto> {
+    const mediaUrls = await Promise.all((vehicle.media ?? []).map((media: { url: string; storageKey?: string }) =>
+      media.storageKey?.startsWith('tenants/') ? this.storage.getUrl(media.storageKey) : media.url
+    ));
+    return {
+      id: vehicle.id,
+      publicSlug: vehicle.publicSlug,
+      tenantId: vehicle.tenantId,
+      status: vehicle.status,
+      brand: vehicle.brand,
+      model: vehicle.model,
+      version: vehicle.version,
+      year: vehicle.year,
+      modelYear: vehicle.modelYear,
+      mileage: vehicle.mileage,
+      color: vehicle.color,
+      fuelType: vehicle.fuelType,
+      transmission: vehicle.transmission,
+      engine: vehicle.engine,
+      doors: vehicle.doors,
+      price: vehicle.price,
+      description: vehicle.description,
+      licensePlate: vehicle.licensePlate,
+      renavam: vehicle.renavam,
+      chassis: vehicle.chassis,
+      createdAt: vehicle.createdAt,
+      updatedAt: vehicle.updatedAt,
+      mediaUrls,
+    };
+  }
 
   async create(tenantId: string, createVehicleDto: CreateVehicleDto): Promise<VehicleResponseDto> {
     try {
-      return await this.prisma.vehicle.create({
+      const vehicle = await this.prisma.vehicle.create({
         data: {
           ...createVehicleDto,
           publicSlug: await this.generatePublicSlug(createVehicleDto.brand, createVehicleDto.model),
@@ -22,6 +69,7 @@ export class VehiclesService {
           tenantId,
         },
       });
+      return this.toVehicleResponse(vehicle);
     } catch (error) {
       this.throwConflict(error);
     }
@@ -56,12 +104,20 @@ export class VehiclesService {
         orderBy,
         skip: (page - 1) * limit,
         take: limit,
+        include: {
+          media: {
+            select: {
+              url: true,
+              storageKey: true,
+            },
+          },
+        },
       }),
       this.prisma.vehicle.count({ where }),
     ]);
 
     return {
-      data,
+      data: await Promise.all(data.map(v => this.toVehicleResponse(v))),
       page,
       limit,
       total,
@@ -70,11 +126,21 @@ export class VehiclesService {
   }
 
   async findOne(tenantId: string, id: string): Promise<VehicleResponseDto> {
-    const vehicle = await this.prisma.vehicle.findFirst({ where: { id, tenantId } });
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id, tenantId },
+      include: {
+        media: {
+          select: {
+            url: true,
+            storageKey: true,
+          },
+        },
+      },
+    });
     if (!vehicle) {
       throw new NotFoundException(`Vehicle with ID ${id} not found`);
     }
-    return vehicle;
+    return this.toVehicleResponse(vehicle);
   }
 
   async update(
@@ -84,27 +150,50 @@ export class VehiclesService {
   ): Promise<VehicleResponseDto> {
     await this.ensureExists(tenantId, id);
     try {
-      return await this.prisma.vehicle.update({
+      const vehicle = await this.prisma.vehicle.update({
         where: { id_tenantId: { id, tenantId } },
         data: updateVehicleDto,
+        include: {
+          media: {
+            select: {
+              url: true,
+              storageKey: true,
+            },
+          },
+        },
       });
+      return this.toVehicleResponse(vehicle);
     } catch (error) {
       this.throwConflict(error);
     }
   }
-
   async remove(tenantId: string, id: string): Promise<VehicleResponseDto> {
     await this.ensureExists(tenantId, id);
-    return this.prisma.vehicle.delete({
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id, tenantId },
+      include: {
+        media: {
+          select: {
+            url: true,
+            storageKey: true,
+          },
+        },
+      },
+    });
+    if (!vehicle) {
+      throw new NotFoundException(`Vehicle with ID ${id} not found`);
+    }
+    await this.prisma.vehicle.delete({
       where: { id_tenantId: { id, tenantId } },
     });
+    return this.toVehicleResponse(vehicle);
   }
 
   canDelete(role: Role): boolean {
     return [Role.OWNER, Role.ADMIN, Role.MANAGER].includes(role);
   }
 
-  private async ensureExists(tenantId: string, id: string): Promise<void> {
+  async ensureExists(tenantId: string, id: string): Promise<void> {
     const vehicle = await this.prisma.vehicle.findFirst({ where: { id, tenantId } });
     if (!vehicle) {
       throw new NotFoundException(`Vehicle with ID ${id} not found`);
@@ -115,7 +204,7 @@ export class VehiclesService {
     const base =
       `${brand}-${model}`
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[̀-ͯ]/g, '')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'vehicle';
@@ -145,5 +234,28 @@ export class VehiclesService {
       throw new ConflictException('Vehicle identifier already exists');
     }
     throw error;
+  }
+  async findOneBySlug(slug: string, trackView = false): Promise<any> {
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { publicSlug: slug },
+      include: {
+        media: {
+          select: {
+            url: true,
+            storageKey: true,
+          },
+        },
+      },
+    });
+    if (!vehicle) {
+      throw new NotFoundException(`Vehicle with slug ${slug} not found`);
+    }
+    if (trackView) {
+      await this.prisma.vehicle.update({
+        where: { id_tenantId: { id: vehicle.id, tenantId: vehicle.tenantId } },
+        data: { viewCount: { increment: 1 } },
+      });
+    }
+    return vehicle;
   }
 }

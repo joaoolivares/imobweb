@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import * as bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/database/prisma.service';
@@ -11,13 +12,15 @@ describe('Users (e2e)', () => {
   let app: INestApplication;
   let accessToken: string;
   let ownerId: string;
+  let database: InMemoryPrisma;
 
   beforeAll(async () => {
+    database = new InMemoryPrisma();
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(PrismaService)
-      .useValue(new InMemoryPrisma())
+      .useValue(database)
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -166,6 +169,50 @@ describe('Users (e2e)', () => {
           role: 'ADMIN',
         })
         .expect(400);
+    });
+  });
+
+  describe('/users/merchant-membership (POST)', () => {
+    it('links an existing account to the active merchant with a store-specific role', async () => {
+      const otherTenant = await database.tenant.create({
+        data: { name: 'Second Store', slug: 'second-store-users-test' },
+      });
+      const secondOwner = await database.user.create({
+        data: {
+          email: 'second-owner@example.com',
+          passwordHash: await bcrypt.hash('password123', 10),
+          name: 'Second Owner',
+          role: 'OWNER',
+          tenantId: otherTenant.id,
+          isActive: true,
+        },
+      });
+      await database.tenantMembership.create({
+        data: { userId: secondOwner.id, tenantId: otherTenant.id, role: 'OWNER', isActive: true },
+      });
+
+      const secondLogin = await request(app.getHttpServer()).post('/auth/login').send({
+        email: 'second-owner@example.com',
+        password: 'password123',
+      }).expect(200);
+
+      const linked = await request(app.getHttpServer())
+        .post('/users/merchant-membership')
+        .set('Authorization', `Bearer ${secondLogin.body.access_token}`)
+        .send({ email: 'owner@example.com', role: 'SELLER' })
+        .expect(201);
+
+      expect(linked.body).toMatchObject({
+        id: ownerId,
+        tenantId: otherTenant.id,
+        role: 'SELLER',
+      });
+
+      const list = await request(app.getHttpServer())
+        .get('/users')
+        .set('Authorization', `Bearer ${secondLogin.body.access_token}`)
+        .expect(200);
+      expect(list.body.map((member: { email: string }) => member.email)).toContain('owner@example.com');
     });
   });
 

@@ -5,8 +5,11 @@ import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
 import { CampaignResponseDto } from './dto/campaign.response.dto';
 
-type CampaignWithVehicles = Prisma.CampaignGetPayload<{
-  include: { vehicles: { include: { vehicle: true } } };
+type CampaignWithVehiclesAndBlocks = Prisma.CampaignGetPayload<{
+  include: {
+    vehicles: { include: { vehicle: true } };
+    blocks: true;
+  };
 }>;
 
 @Injectable()
@@ -16,7 +19,10 @@ export class CampaignsService {
   async findAll(tenantId: string): Promise<CampaignResponseDto[]> {
     const campaigns = await this.prisma.campaign.findMany({
       where: { tenantId },
-      include: { vehicles: { include: { vehicle: true } } },
+      include: {
+        vehicles: { include: { vehicle: true } },
+        blocks: true,
+      },
       orderBy: { startAt: 'desc' },
     });
     return campaigns.map(campaign => this.toResponse(campaign));
@@ -30,21 +36,173 @@ export class CampaignsService {
   async create(tenantId: string, dto: CreateCampaignDto): Promise<CampaignResponseDto> {
     this.validateDates(dto.startAt, dto.endAt);
     const slug = await this.generateSlug(dto.name);
+    const { vehicleIds, blocks, ...campaignData } = dto;
     const campaign = await this.prisma.campaign.create({
-      data: { ...dto, tenantId, slug },
-      include: { vehicles: { include: { vehicle: true } } },
+      data: { ...campaignData, tenantId, slug },
+      include: {
+        vehicles: { include: { vehicle: true } },
+        blocks: true,
+      },
     });
+
+    // Handle vehicleIds if provided
+    if (vehicleIds && vehicleIds.length > 0) {
+      await this.prisma.$transaction(
+        vehicleIds.map(vehicleId =>
+          this.prisma.campaignVehicle.create({
+            data: { campaignId: campaign.id, vehicleId, tenantId },
+          })
+        )
+      );
+      // Refetch to include vehicles in response
+      const updatedCampaign = await this.prisma.campaign.findUnique({
+        where: { id: campaign.id },
+        include: {
+          vehicles: { include: { vehicle: true } },
+          blocks: true,
+        },
+      });
+      if (!updatedCampaign) {
+        throw new NotFoundException(`Campaign with ID ${campaign.id} not found after update`);
+      }
+      return this.toResponse(updatedCampaign);
+    }
+
+    // Handle blocks if provided
+    if (blocks && blocks.length > 0) {
+      await this.prisma.$transaction(
+        blocks.map((block, index) =>
+          this.prisma.campaignBlock.create({
+            data: {
+              campaignId: campaign.id,
+              type: block.type,
+              position: block.position ?? index,
+              config: block.config,
+            },
+          })
+        )
+      );
+      // Refetch to include blocks in response
+      const updatedCampaign = await this.prisma.campaign.findUnique({
+        where: { id: campaign.id },
+        include: {
+          vehicles: { include: { vehicle: true } },
+          blocks: true,
+        },
+      });
+      if (!updatedCampaign) {
+        throw new NotFoundException(`Campaign with ID ${campaign.id} not found after update`);
+      }
+      return this.toResponse(updatedCampaign);
+    }
+
     return this.toResponse(campaign);
   }
 
   async update(tenantId: string, id: string, dto: UpdateCampaignDto): Promise<CampaignResponseDto> {
     const existing = await this.findCampaign(tenantId, id);
     this.validateDates(dto.startAt ?? existing.startAt, dto.endAt ?? existing.endAt);
+    const { vehicleIds, blocks, ...campaignData } = dto;
     const campaign = await this.prisma.campaign.update({
       where: { id_tenantId: { id, tenantId } },
-      data: dto,
-      include: { vehicles: { include: { vehicle: true } } },
+      data: campaignData,
+      include: {
+        vehicles: { include: { vehicle: true } },
+        blocks: true,
+      },
     });
+
+    // Handle vehicleIds if provided
+    if (vehicleIds !== undefined) {
+      // Get current vehicle IDs for this campaign
+      const currentVehicleIds = await this.prisma.campaignVehicle.findMany({
+        where: { campaignId: campaign.id, tenantId },
+        select: { vehicleId: true },
+      });
+      const currentIdsSet = new Set(currentVehicleIds.map(v => v.vehicleId));
+      const newIdsSet = new Set(vehicleIds ?? []);
+
+      // Vehicles to remove: in current but not in new
+      const toRemove = currentVehicleIds
+        .filter(v => !newIdsSet.has(v.vehicleId))
+        .map(v => v.vehicleId);
+
+      // Vehicles to add: in new but not in current
+      const toAdd = (vehicleIds ?? []).filter(vid => !currentIdsSet.has(vid));
+
+      // Remove vehicles
+      if (toRemove.length > 0) {
+        await this.prisma.$transaction(
+          toRemove.map(vehicleId =>
+            this.prisma.campaignVehicle.deleteMany({
+              where: { campaignId: campaign.id, vehicleId, tenantId },
+            })
+          )
+        );
+      }
+
+      // Add vehicles
+      if (toAdd.length > 0) {
+        await this.prisma.$transaction(
+          toAdd.map(vehicleId =>
+            this.prisma.campaignVehicle.create({
+              data: { campaignId: campaign.id, vehicleId, tenantId },
+            })
+          )
+        );
+      }
+
+      // Refetch to include vehicles in response
+      const updatedCampaign = await this.prisma.campaign.findUnique({
+        where: { id: campaign.id },
+        include: {
+          vehicles: { include: { vehicle: true } },
+          blocks: true,
+        },
+      });
+      if (!updatedCampaign) {
+        throw new NotFoundException(`Campaign with ID ${campaign.id} not found after update`);
+      }
+      return this.toResponse(updatedCampaign);
+    }
+
+    // Handle blocks if provided
+    if (blocks !== undefined) {
+      // Delete all existing blocks for this campaign
+      await this.prisma.campaignBlock.deleteMany({
+        where: { campaignId: campaign.id },
+      });
+
+      // Create new blocks if provided
+      if (blocks && blocks.length > 0) {
+        await this.prisma.$transaction(
+          blocks.map((block, index) =>
+            this.prisma.campaignBlock.create({
+              data: {
+                campaignId: campaign.id,
+                type: block.type,
+                position: block.position ?? index,
+                config: block.config,
+              },
+            })
+          )
+        );
+      }
+
+      // Refetch to include blocks in response
+      const updatedCampaign = await this.prisma.campaign.findUnique({
+        where: { id: campaign.id },
+        include: {
+          vehicles: { include: { vehicle: true } },
+          blocks: true,
+        },
+      });
+      if (!updatedCampaign) {
+        throw new NotFoundException(`Campaign with ID ${campaign.id} not found after update`);
+      }
+      return this.toResponse(updatedCampaign);
+    }
+
     return this.toResponse(campaign);
   }
 
@@ -52,7 +210,10 @@ export class CampaignsService {
     await this.findCampaign(tenantId, id);
     const campaign = await this.prisma.campaign.delete({
       where: { id_tenantId: { id, tenantId } },
-      include: { vehicles: { include: { vehicle: true } } },
+      include: {
+        vehicles: { include: { vehicle: true } },
+        blocks: true,
+      },
     });
     return this.toResponse(campaign);
   }
@@ -83,7 +244,10 @@ export class CampaignsService {
   private async findCampaign(tenantId: string, id: string) {
     const campaign = await this.prisma.campaign.findFirst({
       where: { id, tenantId },
-      include: { vehicles: { include: { vehicle: true } } },
+      include: {
+        vehicles: { include: { vehicle: true } },
+        blocks: true,
+      },
     });
     if (!campaign) throw new NotFoundException(`Campaign with ID ${id} not found`);
     return campaign;
@@ -93,7 +257,7 @@ export class CampaignsService {
     const base =
       name
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[̀-ͯ]/g, '')
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '') || 'campaign';
@@ -110,7 +274,7 @@ export class CampaignsService {
     if (startAt >= endAt) throw new ConflictException('Campaign endAt must be after startAt');
   }
 
-  private toResponse(campaign: CampaignWithVehicles): CampaignResponseDto {
+  private toResponse(campaign: CampaignWithVehiclesAndBlocks): CampaignResponseDto {
     return {
       id: campaign.id,
       tenantId: campaign.tenantId,
@@ -132,6 +296,12 @@ export class CampaignsService {
         year: item.vehicle.year,
         mileage: item.vehicle.mileage,
         price: item.vehicle.price,
+      })),
+      blocks: campaign.blocks.map(block => ({
+        id: block.id,
+        type: block.type,
+        position: block.position,
+        config: (block.config as Record<string, any>) ?? {},
       })),
     };
   }

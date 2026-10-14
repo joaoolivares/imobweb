@@ -113,6 +113,9 @@ describe('Public vehicles (e2e)', () => {
     expect(response.body).not.toHaveProperty('renavam');
     expect(response.body).not.toHaveProperty('chassis');
     expect(response.body).not.toHaveProperty('licensePlate');
+
+    const prisma = app.get(PrismaService) as unknown as InMemoryPrisma;
+    expect(prisma.vehicles.find(vehicle => vehicle.id === availableVehicleId)?.viewCount).toBe(1);
   });
 
   it('does not expose unavailable vehicles or unknown slugs', async () => {

@@ -4,4 +4,5 @@ export class UserDto {
   name!: string;
   role!: string;
   tenantId!: string;
+  idSeller!: string;
 }

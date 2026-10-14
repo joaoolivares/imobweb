@@ -9,6 +9,7 @@ type UserRecord = {
   tenantId: string;
   createdAt: Date;
   updatedAt: Date;
+  isActive: boolean;
 };
 
 export function toUserResponse(user: UserRecord): UserResponseDto {
@@ -20,5 +21,6 @@ export function toUserResponse(user: UserRecord): UserResponseDto {
     tenantId: user.tenantId,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
+    isActive: user.isActive,
   };
 }

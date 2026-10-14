@@ -11,6 +11,13 @@ export class CampaignVehicleResponseDto {
   price!: number;
 }
 
+export class CampaignBlockResponseDto {
+  id!: string;
+  type!: string; // CampaignBlockType
+  position!: number;
+  config: Record<string, any> = {};
+}
+
 export class CampaignResponseDto {
   id!: string;
   tenantId!: string;
@@ -24,4 +31,5 @@ export class CampaignResponseDto {
   createdAt!: Date;
   updatedAt!: Date;
   vehicles!: CampaignVehicleResponseDto[];
+  blocks!: CampaignBlockResponseDto[];
 }

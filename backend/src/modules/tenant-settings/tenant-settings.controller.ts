@@ -8,6 +8,7 @@ import { Roles } from '../users/roles.decorator';
 import { RolesGuard } from '../users/roles.guard';
 import { UpdateTenantSettingsDto } from './dto/update-tenant-settings.dto';
 import { TenantSettingsResponseDto } from './dto/tenant-settings.response.dto';
+import { MerchantLayoutResponseDto } from './dto/merchant-layout.response.dto';
 import { TenantSettingsService } from './tenant-settings.service';
 
 @ApiTags('tenant-settings')
@@ -37,6 +38,11 @@ export class TenantSettingsController {
   @Get('public/tenant-settings/:identifier')
   getPublic(@Param('identifier') identifier: string): Promise<TenantSettingsResponseDto> {
     return this.service.getPublicByIdentifier(identifier);
+  }
+
+  @Get('public/merchants/:identifier/layout')
+  getLayoutMerchant(@Param('identifier') identifier: string): Promise<MerchantLayoutResponseDto> {
+    return this.service.getLayoutMerchant(identifier);
   }
 
   @Get('public/tenant-settings')

@@ -16,6 +16,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { CreateTenantMembershipDto } from './dto/create-tenant-membership.dto';
 import { UserResponseDto } from './dto/user.response.dto';
 import { Roles } from './roles.decorator';
 import { Role } from './roles.enum';
@@ -50,6 +51,15 @@ export class UsersController {
     @Body() createUserDto: CreateUserDto
   ): Promise<UserResponseDto> {
     return this.usersService.create(createUserDto, user.tenantId, user.role);
+  }
+
+  @Post('merchant-membership')
+  @Roles(Role.OWNER, Role.ADMIN)
+  addMembership(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateTenantMembershipDto
+  ): Promise<UserResponseDto> {
+    return this.usersService.addMembership(dto, user.tenantId, user.role);
   }
 
   @Patch(':id')

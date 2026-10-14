@@ -1,0 +1,352 @@
+// Prisma schema for Autocarro SaaS
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Tenant (loja/revenda/concessionária)
+model Tenant {
+  id            String   @id @default(uuid())
+  name          String
+  slug          String   @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  users         User[]
+  vehicles      Vehicle[]
+  campaigns     Campaign[]
+  media         VehicleMedia[]
+  aiSuggestions  VehicleAiSuggestion[]
+  qrCodes       QrCode[]
+  marketplaceConnections MarketplaceConnection[]
+  marketplacePublications MarketplacePublication[]
+  settings      TenantSettings?
+
+  @@index([name])
+  @@index([slug])
+}
+
+// Usuário do sistema
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  name          String
+  role          Role     @default(SELLER)
+  isActive      Boolean  @default(true)
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([email])
+  @@index([tenantId, role])
+}
+
+model TenantSettings {
+  id            String   @id @default(uuid())
+  tenantId      String   @unique
+  tenant        Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  displayName   String?
+  logoUrl       String?
+  faviconUrl    String?
+  primaryColor  String?
+  secondaryColor String?
+  accentColor   String?
+  customDomain  String?  @unique
+  socialLinks   Json?
+  phone         String?
+  whatsapp      String?
+  address       Json?
+  description   String?
+  theme         Json?
+  seo           Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([customDomain])
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MANAGER
+  SELLER
+}
+
+// Veículo
+model Vehicle {
+  id              String   @id @default(uuid())
+  tenantId        String
+  tenant          Tenant   @relation(fields: [tenantId], references: [id])
+  publicSlug      String   @unique
+  status          VehicleStatus @default(AVAILABLE)
+  brand           String
+  model           String
+  version         String?
+  year            Int
+  modelYear       Int
+  mileage         Int
+  color           String
+  fuelType        FuelType
+  transmission    TransmissionType
+  engine          String?
+  doors           Int?
+  price           Int // Em centavos para evitar problemas de floating point
+  description     String?
+  licensePlate    String? @unique
+  renavam         String? @unique
+  chassis         String? @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  media           VehicleMedia[]
+  aiSuggestions   VehicleAiSuggestion[]
+  campaignVehicles CampaignVehicle[]
+  marketplacePublications MarketplacePublication[]
+  qrCode          QrCode?
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@index([publicSlug, status])
+  @@unique([id, tenantId])
+  @@index([tenantId, brand, model])
+  @@index([licensePlate])
+  @@index([renavam])
+  @@index([chassis])
+}
+
+enum VehicleStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+  INACTIVE
+}
+
+enum FuelType {
+  GASOLINE
+  ETHANOL
+  FLEX
+  DIESEL
+  ELECTRIC
+  HYBRID
+}
+
+enum TransmissionType {
+  MANUAL
+  AUTOMATIC
+  SEMI_AUTOMATIC
+  CVT
+}
+
+// Mídia armazenada fora do banco, com metadados no PostgreSQL
+model VehicleMedia {
+  id            String   @id @default(uuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  vehicleId     String
+  vehicle       Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  type          MediaType
+  url           String
+  storageKey    String
+  position      Int      @default(0)
+  filename      String
+  mimeType      String
+  size          Int
+  width         Int?
+  height        Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId, vehicleId, position])
+  @@unique([id, tenantId])
+}
+
+model VehicleAiSuggestion {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  vehicleId   String
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  kind        AiSuggestionKind
+  status      AiSuggestionStatus @default(PENDING)
+  result      Json
+  provider    String
+  createdAt   DateTime @default(now())
+  reviewedAt  DateTime?
+
+  @@index([tenantId, vehicleId, status])
+  @@unique([id, tenantId])
+}
+
+enum AiSuggestionKind {
+  IMAGE_ANALYSIS
+  DESCRIPTION
+}
+
+enum AiSuggestionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MediaType {
+  FRONT
+  REAR
+  PHOTO
+  SIDE
+  INTERIOR
+  DASHBOARD
+  ENGINE
+  DOCUMENT
+  OTHER
+}
+
+// Campanha/Feirão
+model Campaign {
+  id            String         @id @default(uuid())
+  tenantId      String
+  tenant        Tenant         @relation(fields: [tenantId], references: [id])
+  name          String
+  slug          String         @unique
+  description   String?
+  startAt       DateTime
+  endAt         DateTime
+  status        CampaignStatus @default(DRAFT)
+  coverImage    String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  vehicles      CampaignVehicle[]
+  blocks        CampaignBlock[]
+  qrCode        QrCode?
+
+  @@unique([id, tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, startAt, endAt])
+}
+
+enum CampaignStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model CampaignVehicle {
+  campaignId String
+  vehicleId  String
+  tenantId   String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, vehicleId])
+  @@index([tenantId, campaignId])
+  @@index([tenantId, vehicleId])
+}
+
+enum CampaignBlockType {
+  HERO
+  TEXT
+  VEHICLES
+  GRID
+  BANNER
+  CTA
+  CONTACT
+  MAP
+  FOOTER
+}
+
+model CampaignBlock {
+  id         String            @id @default(uuid())
+  campaignId String
+  type       CampaignBlockType
+  position   Int               @default(0)
+  config     Json
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  campaign   Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, position])
+}
+
+// QR Code (pode ser derivado, mas mantemos para cache e analytics)
+model QrCode {
+  id            String   @id @default(uuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  vehicleId     String?  @unique
+  vehicle       Vehicle? @relation(fields: [vehicleId], references: [id])
+  campaignId    String?  @unique
+  campaign      Campaign? @relation(fields: [campaignId], references: [id])
+  code          String   @unique
+  targetType    QrCodeTarget
+  scans         Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([vehicleId])
+  @@index([code])
+}
+
+enum QrCodeTarget {
+  VEHICLE
+  CAMPAIGN
+}
+
+enum Marketplace {
+  WEBMOTORS
+  SOCARRAO
+}
+
+enum MarketplaceConnectionStatus {
+  ACTIVE
+  INACTIVE
+  ERROR
+}
+
+enum MarketplacePublicationStatus {
+  PENDING
+  PUBLISHED
+  FAILED
+  REMOVED
+  SYNCING
+}
+
+model MarketplaceConnection {
+  id          String                    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  marketplace Marketplace
+  status      MarketplaceConnectionStatus @default(INACTIVE)
+  credentials String
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+
+  @@unique([tenantId, marketplace])
+  @@unique([id, tenantId])
+  @@index([tenantId, status])
+}
+
+model MarketplacePublication {
+  id          String                      @id @default(uuid())
+  tenantId    String
+  tenant      Tenant                      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  vehicleId   String
+  vehicle     Vehicle                     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  marketplace Marketplace
+  externalId  String?
+  status      MarketplacePublicationStatus @default(PENDING)
+  lastSyncAt  DateTime?
+  errorMessage String?
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+
+  @@unique([tenantId, vehicleId, marketplace])
+  @@unique([id, tenantId])
+  @@index([tenantId, marketplace, status])
+}

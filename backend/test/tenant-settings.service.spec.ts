@@ -1,8 +1,8 @@
 import { TenantSettingsService } from '../src/modules/tenant-settings/tenant-settings.service';
 
 describe('TenantSettingsService', () => {
-  const tenantA = { id: 'tenant-a', slug: 'loja-a' };
-  const tenantB = { id: 'tenant-b', slug: 'loja-b' };
+  const tenantA = { id: 'tenant-a', name: 'Tenant A', slug: 'loja-a' };
+  const tenantB = { id: 'tenant-b', name: 'Tenant B', slug: 'loja-b' };
   const settingsA = {
     id: 'settings-a',
     tenantId: 'tenant-a',
@@ -64,5 +64,40 @@ describe('TenantSettingsService', () => {
       })
     );
     expect(result.tenantSlug).not.toBe(tenantA.slug);
+  });
+
+  it('returns a versioned public layout for a merchant identifier', async () => {
+    const prisma = {
+      tenant: {
+        findFirst: jest.fn().mockResolvedValue({
+          ...tenantB,
+          settings: { ...settingsA, tenantId: tenantB.id },
+        }),
+      },
+    };
+    const service = new TenantSettingsService(prisma as never);
+
+    const result = await service.getLayoutMerchant('LOJA-B.COM.BR');
+
+    expect(result).toMatchObject({
+      version: 1,
+      idSeller: tenantB.id,
+      slug: tenantB.slug,
+      displayName: 'Loja A',
+      branding: {
+        logoUrl: 'https://cdn/logo-a.svg',
+        colors: { primary: '#112233' },
+      },
+      seo: { title: 'Loja A' },
+    });
+    expect(result.branding.tokens).toEqual({
+      version: 1,
+      themeName: null,
+      fontFamily: null,
+      radius: null,
+    });
+    expect(prisma.tenant.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { OR: [{ slug: 'loja-b.com.br' }, { settings: { customDomain: 'loja-b.com.br' } }] },
+    }));
   });
 });

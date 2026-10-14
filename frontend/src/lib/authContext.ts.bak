@@ -1,0 +1,94 @@
+'use client';
+
+import { createContext, useContext, useState, useCallback } from 'react';
+import { UserDto } from '@/lib/auth.types';
+
+export const AuthContext = createContext<{
+  token: string | null;
+  user: UserDto | null;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => void;
+  loading: boolean;
+  error: string | null;
+  fetch: (input: RequestInfo, init?: RequestInit) => Promise<Response>;
+} | undefined>(undefined);
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}
+
+export function AuthWrapper({ children, initialToken = null }: { children: React.ReactNode; initialToken?: string | null }) {
+  const [token, setToken] = useState<string | null>(initialToken);
+  const [user, setUser] = useState<UserDto | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const login = async (email: string, password: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to login');
+      }
+
+      const data = await response.json();
+      setToken(data.token);
+      setUser(data.user);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An unknown error occurred');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const logout = () => {
+    setToken(null);
+    setUser(null);
+  };
+
+  const fetchFn = useCallback(
+    async (input: RequestInfo, init?: RequestInit) => {
+      // Clone the init object to avoid mutating the original
+      const clonedInit = init ? { ...init } : {};
+
+      // Attach token to headers if we have one
+      if (token) {
+        clonedInit.headers = {
+          ...(clonedInit.headers || {}),
+          Authorization: `Bearer ${token}`,
+        };
+      }
+
+      const response = await fetch(input, clonedInit);
+
+      // Handle 401 by logging out
+      if (response.status === 401) {
+        setToken(null);
+        setUser(null);
+      }
+
+      return response;
+    },
+    [token]
+  );
+
+  return (
+    <AuthContext.Provider value={{ token, user, login, logout, loading, error, fetch: fetchFn }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}

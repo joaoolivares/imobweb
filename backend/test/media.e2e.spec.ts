@@ -1,15 +1,49 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, ServiceUnavailableException, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
+import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/database/prisma.service';
 import { STORAGE_PROVIDER, StorageProvider } from '../src/modules/media/storage-provider';
+import { S3StorageProvider } from '../src/modules/media/s3-storage.provider';
+import { LocalMockStorageProvider } from '../src/modules/media/local-mock-storage.provider';
 import { InMemoryPrisma } from './helpers/in-memory-prisma';
 
 const imageBuffer = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
   'base64'
 );
+
+describe('S3 storage configuration', () => {
+  it('reports a missing bucket as service unavailable', async () => {
+    const provider = new S3StorageProvider({ get: () => undefined } as unknown as ConfigService);
+    await expect(provider.upload({ key: 'test.webp', body: imageBuffer, contentType: 'image/webp' }))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+});
+
+describe('Local mock media storage', () => {
+  it('uploads, resolves, reads, and deletes a mock object', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'autocarro-media-'));
+    const config = {
+      get: (key: string) => key === 'MEDIA_MOCK_STORAGE_DIR' ? directory : key === 'PORT' ? '3001' : undefined,
+    };
+    const provider = new LocalMockStorageProvider(config as never);
+    const key = 'tenants/tenant-1/vehicles/vehicle-1/photo.webp';
+    const uploaded = await provider.upload({ key, body: imageBuffer, contentType: 'image/webp' });
+
+    expect(uploaded.url).toBe(`http://localhost:3001/uploads/mock-s3/${key}`);
+    expect(await readFile(join(directory, key))).toEqual(imageBuffer);
+
+    await provider.delete(key);
+    await expect(readFile(join(directory, key))).rejects.toMatchObject({ code: 'ENOENT' });
+    await rm(directory, { recursive: true, force: true });
+  });
+});
 
 class FakeStorageProvider implements StorageProvider {
   deletedKeys: string[] = [];
@@ -112,6 +146,88 @@ describe('Vehicle media (e2e)', () => {
     expect(listResponse.body[0].position).toBe(0);
   });
 
+  it('uploads a batch of photos to S3 and preserves gallery order', async () => {
+    const response = await request(app.getHttpServer())
+      .post(`/vehicles/${vehicleId}/media/bulk`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .field('type', 'PHOTO')
+      .attach('files', imageBuffer, { filename: 'front.png', contentType: 'image/png' })
+      .attach('files', imageBuffer, { filename: 'side.png', contentType: 'image/png' })
+      .expect(201);
+
+    expect(response.body).toHaveLength(2);
+    expect(response.body[0].position).toBe(0);
+    expect(response.body[1].position).toBe(1);
+    expect(response.body[0].url).toContain('https://fake-storage/tenants/');
+
+    const vehicleResponse = await request(app.getHttpServer())
+      .get(`/vehicles/${vehicleId}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+
+    expect(vehicleResponse.body.mediaUrls).toContain(response.body[0].url);
+  });
+
+  it('creates a vehicle and stores multipart photos through S3', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/vehicles')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .field('brand', 'Kia')
+      .field('model', 'Sportage')
+      .field('year', '2024')
+      .field('modelYear', '2025')
+      .field('mileage', '1000')
+      .field('color', 'Prata')
+      .field('fuelType', 'FLEX')
+      .field('transmission', 'AUTOMATIC')
+      .field('price', '18000000')
+      .attach('files', imageBuffer, { filename: 'sportage-front.png', contentType: 'image/png' })
+      .attach('files', imageBuffer, { filename: 'sportage-side.png', contentType: 'image/png' })
+      .expect(201);
+
+    expect(response.body.mediaUrls).toHaveLength(2);
+    expect(response.body.mediaUrls[0]).toContain('https://fake-storage/tenants/');
+  });
+
+  it('migrates an existing disk-backed photo to S3 when loading the gallery', async () => {
+    const prisma = app.get(PrismaService) as unknown as InMemoryPrisma;
+    const vehicle = prisma.vehicles.find(item => item.id === vehicleId)!;
+    const filename = `legacy-${randomUUID()}.png`;
+    const uploadDirectory = join(process.cwd(), 'uploads', 'vehicles');
+    const localPath = join(uploadDirectory, filename);
+    await mkdir(uploadDirectory, { recursive: true });
+    await writeFile(localPath, imageBuffer);
+
+    const legacyMedia = await prisma.vehicleMedia.create({
+      data: {
+        tenantId: vehicle.tenantId,
+        vehicleId,
+        type: 'PHOTO',
+        url: `/uploads/vehicles/${filename}`,
+        storageKey: filename,
+        position: 99,
+        filename,
+        mimeType: 'image/png',
+        size: imageBuffer.length,
+        width: null,
+        height: null,
+      },
+    });
+
+    try {
+      const response = await request(app.getHttpServer())
+        .get(`/vehicles/${vehicleId}/media`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+      const migrated = response.body.find((item: { id: string }) => item.id === legacyMedia.id);
+
+      expect(migrated.storageKey).toContain(`tenants/${vehicle.tenantId}/vehicles/${vehicleId}/`);
+      expect(migrated.url).toContain('https://fake-storage/tenants/');
+    } finally {
+      await unlink(localPath);
+    }
+  });
+
   it('updates and deletes media', async () => {
     const uploadResponse = await request(app.getHttpServer())
       .post(`/vehicles/${vehicleId}/media`)
@@ -145,6 +261,20 @@ describe('Vehicle media (e2e)', () => {
         contentType: 'application/octet-stream',
       })
       .expect(400);
+
+    const emptyFileResponse = await request(app.getHttpServer())
+      .post(`/vehicles/${vehicleId}/media/bulk`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .attach('files', Buffer.alloc(0), { filename: 'empty.jpg', contentType: 'image/jpeg' })
+      .expect(400);
+    expect(emptyFileResponse.body.message).toBe('The uploaded file is empty');
+
+    const invalidImageResponse = await request(app.getHttpServer())
+      .post(`/vehicles/${vehicleId}/media/bulk`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .attach('files', Buffer.from('not a valid image'), { filename: 'invalid.jpg', contentType: 'image/jpeg' })
+      .expect(400);
+    expect(invalidImageResponse.body.message).toBe('The uploaded file is not a valid image');
 
     await request(app.getHttpServer())
       .post('/vehicles/00000000-0000-4000-8000-000000000000/media')

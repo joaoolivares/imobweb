@@ -1,0 +1,55 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap');
+@import "tailwindcss";
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--radius-sm: calc(var(--radius) - 0.25rem);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 0.25rem);
+}
+
+* { border-color: var(--border); }
+body { background: var(--background); color: var(--foreground); }
+button, input, textarea, select { font: inherit; }
+
+@keyframes autocarro-loading-drive {
+	0%, 100% { left: 0; }
+	50% { left: calc(100% - 2rem); }
+}
+
+@keyframes autocarro-loading-progress {
+	0% { transform: translateX(-110%); }
+	100% { transform: translateX(330%); }
+}
+
+.autocarro-loading-car {
+	animation: autocarro-loading-drive 1.8s ease-in-out infinite;
+}
+
+.autocarro-loading-progress {
+	animation: autocarro-loading-progress 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.autocarro-loading-car,
+	.autocarro-loading-progress {
+		animation: none;
+	}
+	.autocarro-loading-car { left: calc(50% - 1rem); }
+}

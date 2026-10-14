@@ -8,4 +8,5 @@ export class UserResponseDto {
   tenantId!: string;
   createdAt!: Date;
   updatedAt!: Date;
+  isActive!: boolean;
 }

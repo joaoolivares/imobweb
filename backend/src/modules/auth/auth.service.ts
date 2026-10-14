@@ -2,8 +2,12 @@ import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/co
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma.service';
+import { AuthenticatedUser } from '../../common/authenticated-user';
+import { Role } from '../users/roles.enum';
 import { LoginDto } from './dto/login.dto';
+import { MerchantMembershipDto } from './dto/merchant-membership.dto';
 import { RegisterDto } from './dto/register.dto';
+import { SwitchMerchantDto } from './dto/switch-merchant.dto';
 import { UserDto } from './dto/user.dto';
 
 @Injectable()
@@ -43,6 +47,14 @@ export class AuthService {
         tenantId: tenant.id,
       },
     });
+    await this.prisma.tenantMembership.create({
+      data: {
+        userId: user.id,
+        tenantId: tenant.id,
+        role: user.role,
+        isActive: true,
+      },
+    });
 
     return this.toUserDto(user);
   }
@@ -54,7 +66,7 @@ export class AuthService {
       where: { email },
     });
 
-    if (!user) {
+    if (!user || !user.isActive) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -63,16 +75,50 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const payload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-      tenantId: user.tenantId,
-    };
+    const membership = await this.prisma.tenantMembership.findUnique({
+      where: { userId_tenantId: { userId: user.id, tenantId: user.tenantId } },
+    });
+    if (!membership?.isActive) throw new UnauthorizedException('No active merchant membership');
+
+    return { access_token: this.createAccessToken(user, membership.tenantId, membership.role as Role) };
+  }
+
+  async getMerchantMemberships(userId: string, currentTenantId: string): Promise<MerchantMembershipDto[]> {
+    const memberships = await this.prisma.tenantMembership.findMany({
+      where: { userId, isActive: true },
+      include: { tenant: { select: { id: true, name: true, slug: true } } },
+      orderBy: { tenant: { name: 'asc' } },
+    });
+
+    return memberships.map(membership => ({
+      idSeller: membership.tenant.id,
+      name: membership.tenant.name,
+      slug: membership.tenant.slug,
+      role: membership.role as Role,
+      isActive: membership.isActive,
+      isCurrent: membership.tenantId === currentTenantId,
+    }));
+  }
+
+  async switchMerchant(user: AuthenticatedUser, dto: SwitchMerchantDto): Promise<{ access_token: string }> {
+    const membership = await this.prisma.tenantMembership.findUnique({
+      where: { userId_tenantId: { userId: user.id, tenantId: dto.idSeller } },
+    });
+    if (!membership?.isActive) throw new UnauthorizedException('Merchant access denied');
 
     return {
-      access_token: this.jwtService.sign(payload),
+      access_token: this.createAccessToken(user, membership.tenantId, membership.role as Role),
     };
+  }
+
+  private createAccessToken(user: Pick<AuthenticatedUser, 'id' | 'email'>, tenantId: string, role: Role): string {
+    return this.jwtService.sign({
+      sub: user.id,
+      email: user.email,
+      role,
+      tenantId,
+      idSeller: tenantId,
+    });
   }
 
   private toUserDto(user: {
@@ -88,6 +134,7 @@ export class AuthService {
       name: user.name,
       role: user.role,
       tenantId: user.tenantId,
+      idSeller: user.tenantId,
     };
   }
 

@@ -7,13 +7,15 @@ import { InMemoryPrisma } from './helpers/in-memory-prisma';
 
 describe('Authentication (e2e)', () => {
   let app: INestApplication;
+  let database: InMemoryPrisma;
 
   beforeAll(async () => {
+    database = new InMemoryPrisma();
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideProvider(PrismaService)
-      .useValue(new InMemoryPrisma())
+      .useValue(database)
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -151,6 +153,73 @@ describe('Authentication (e2e)', () => {
       await request(app.getHttpServer())
         .get('/auth/me')
         .set('Authorization', 'Bearer invalidtoken')
+        .expect(401);
+    });
+  });
+
+  describe('/auth/merchants and /auth/merchant/switch', () => {
+    let accessToken: string;
+    let userId: string;
+    let defaultTenantId: string;
+
+    beforeAll(async () => {
+      const loginResponse = await request(app.getHttpServer()).post('/auth/login').send({
+        email: 'test@example.com',
+        password: 'password123',
+      });
+      accessToken = loginResponse.body.access_token;
+      const profileResponse = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${accessToken}`);
+      userId = profileResponse.body.id;
+      defaultTenantId = profileResponse.body.tenantId;
+    });
+
+    it('lists only active merchant memberships for the authenticated user', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/auth/merchants')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .expect(200);
+
+      expect(response.body).toHaveLength(1);
+      expect(response.body[0]).toMatchObject({
+        idSeller: defaultTenantId,
+        isCurrent: true,
+        role: 'OWNER',
+      });
+    });
+
+    it('switches only to a merchant linked to the user and activates its membership role', async () => {
+      const otherTenant = await database.tenant.create({
+        data: { name: 'Second Store', slug: 'second-store' },
+      });
+      await database.tenantMembership.create({
+        data: { userId, tenantId: otherTenant.id, role: 'ADMIN', isActive: true },
+      });
+
+      const switchResponse = await request(app.getHttpServer())
+        .post('/auth/merchant/switch')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ idSeller: otherTenant.id })
+        .expect(200);
+
+      const profile = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${switchResponse.body.access_token}`)
+        .expect(200);
+
+      expect(profile.body).toMatchObject({ tenantId: otherTenant.id, idSeller: otherTenant.id, role: 'ADMIN' });
+    });
+
+    it('rejects switching to a merchant without a membership', async () => {
+      const unlinkedTenant = await database.tenant.create({
+        data: { name: 'Unlinked Store', slug: 'unlinked-store' },
+      });
+
+      await request(app.getHttpServer())
+        .post('/auth/merchant/switch')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ idSeller: unlinkedTenant.id })
         .expect(401);
     });
   });

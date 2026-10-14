@@ -19,6 +19,10 @@ export class UpdateUserDto {
   @IsOptional()
   name?: string;
 
+  @ApiPropertyOptional({ type: () => Boolean })
+  @IsOptional()
+  isActive?: boolean;
+
   @ApiPropertyOptional({ enum: Role })
   @IsEnum(Role)
   @IsOptional()

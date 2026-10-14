@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { UpdateTenantSettingsDto } from './dto/update-tenant-settings.dto';
 import { TenantSettingsResponseDto } from './dto/tenant-settings.response.dto';
+import { MerchantLayoutResponseDto } from './dto/merchant-layout.response.dto';
 
 @Injectable()
 export class TenantSettingsService {
@@ -39,6 +40,68 @@ export class TenantSettingsService {
     });
     if (!tenant) throw new NotFoundException('Tenant branding not found');
     return this.toResponse(tenant.slug, tenant.settings);
+  }
+
+  async getLayoutMerchant(identifier: string): Promise<MerchantLayoutResponseDto> {
+    const normalizedIdentifier = identifier.trim().toLowerCase();
+    const tenant = await this.prisma.tenant.findFirst({
+      where: {
+        OR: [
+          { slug: normalizedIdentifier },
+          { settings: { customDomain: normalizedIdentifier } },
+        ],
+      },
+      include: { settings: true },
+    });
+    if (!tenant) throw new NotFoundException('Merchant layout not found');
+
+    const settings = tenant.settings;
+    const storedTheme = settings?.theme && typeof settings.theme === 'object' && !Array.isArray(settings.theme)
+      ? settings.theme as Record<string, unknown>
+      : {};
+    const allowedThemeNames = ['autocarro', 'modern', 'premium', 'sport'];
+    const allowedFonts = ['Plus Jakarta Sans', 'Space Grotesk', 'Inter', 'Roboto', 'Open Sans', 'Lato', 'Nunito', 'Poppins'];
+    const themeName = typeof storedTheme.themeName === 'string' && allowedThemeNames.includes(storedTheme.themeName)
+      ? storedTheme.themeName
+      : null;
+    const fontFamily = typeof storedTheme.fontFamily === 'string' && allowedFonts.includes(storedTheme.fontFamily)
+      ? storedTheme.fontFamily
+      : null;
+    const radius = typeof storedTheme.radius === 'string' && /^\d{1,2}(?:\.\d+)?(?:px|rem)$/.test(storedTheme.radius)
+      ? storedTheme.radius
+      : null;
+    const tokens = { version: 1, themeName, fontFamily, radius };
+
+    return {
+      version: 1,
+      idSeller: tenant.id,
+      slug: tenant.slug,
+      displayName: settings?.displayName ?? tenant.name,
+      customDomain: settings?.customDomain ?? null,
+      branding: {
+        logoUrl: settings?.logoUrl ?? null,
+        faviconUrl: settings?.faviconUrl ?? null,
+        colors: {
+          primary: settings?.primaryColor ?? null,
+          secondary: settings?.secondaryColor ?? null,
+          accent: settings?.accentColor ?? null,
+        },
+        typography: {
+          fontFamily,
+        },
+        radius,
+        themeName,
+        tokens,
+      },
+      content: {
+        description: settings?.description ?? null,
+        socialLinks: settings?.socialLinks ?? null,
+        phone: settings?.phone ?? null,
+        whatsapp: settings?.whatsapp ?? null,
+        address: settings?.address ?? null,
+      },
+      seo: settings?.seo ?? null,
+    };
   }
 
   private toResponse(

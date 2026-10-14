@@ -1,5 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { readFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { PrismaService } from '../../database/prisma.service';
 import { ImageProcessor, IMAGE_PROCESSOR } from './image-processor';
 import { CreateMediaDto } from './dto/create-media.dto';
@@ -33,10 +35,18 @@ export class MediaService {
     await this.ensureVehicle(tenantId, vehicleId);
     this.validateFile(file);
 
-    const processed = await this.imageProcessor.optimize({
-      buffer: file.buffer,
-      mimeType: file.mimetype,
-    });
+    let processed;
+    try {
+      processed = await this.imageProcessor.optimize({
+        buffer: file.buffer,
+        mimeType: file.mimetype,
+      });
+    } catch {
+      throw new BadRequestException('The uploaded file is not a valid image');
+    }
+    if (!processed.buffer.length) {
+      throw new BadRequestException('The uploaded image is empty');
+    }
     const extension = processed.mimeType === 'application/pdf' ? 'pdf' : 'webp';
     const storageKey = `tenants/${tenantId}/vehicles/${vehicleId}/${randomUUID()}.${extension}`;
     const uploaded = await this.storage.upload({
@@ -64,6 +74,31 @@ export class MediaService {
       return media;
     } catch (error) {
       await this.storage.delete(uploaded.key);
+      throw error;
+    }
+  }
+
+  async uploadMany(
+    tenantId: string,
+    vehicleId: string,
+    files: Express.Multer.File[],
+    dto: CreateMediaDto
+  ): Promise<MediaResponseDto[]> {
+    if (files.length > 10) {
+      throw new BadRequestException('No more than 10 files can be uploaded at once');
+    }
+
+    const uploaded: MediaResponseDto[] = [];
+    try {
+      for (const [index, file] of files.entries()) {
+        uploaded.push(await this.upload(tenantId, vehicleId, file, {
+          ...dto,
+          position: (dto.position ?? 0) + index,
+        }));
+      }
+      return uploaded;
+    } catch (error) {
+      await Promise.allSettled(uploaded.map(media => this.remove(tenantId, vehicleId, media.id)));
       throw error;
     }
   }
@@ -120,6 +155,9 @@ export class MediaService {
     if (!file || !file.buffer) {
       throw new BadRequestException('A file is required');
     }
+    if (file.size === 0) {
+      throw new BadRequestException('The uploaded file is empty');
+    }
     if (file.size > MAX_FILE_SIZE) {
       throw new BadRequestException('File size must be at most 10 MB');
     }
@@ -128,7 +166,46 @@ export class MediaService {
     }
   }
 
-  private async withFreshUrl<T extends { storageKey: string }>(media: T): Promise<T> {
-    return { ...media, url: await this.storage.getUrl(media.storageKey) } as T;
+  private async withFreshUrl(media: MediaResponseDto & { tenantId: string }): Promise<MediaResponseDto> {
+    if (media.storageKey.startsWith('tenants/')) {
+      return { ...media, url: await this.storage.getUrl(media.storageKey) };
+    }
+
+    const legacyFilename = basename(media.storageKey);
+    if (legacyFilename !== media.storageKey) return media;
+
+    let source: Buffer;
+    try {
+      source = await readFile(join(process.cwd(), 'uploads', 'vehicles', legacyFilename));
+    } catch {
+      return media;
+    }
+
+    const processed = await this.imageProcessor.optimize({ buffer: source, mimeType: media.mimeType });
+    const extension = processed.mimeType === 'application/pdf' ? 'pdf' : 'webp';
+    const storageKey = `tenants/${media.tenantId}/vehicles/${media.vehicleId}/${randomUUID()}.${extension}`;
+    const uploaded = await this.storage.upload({
+      key: storageKey,
+      body: processed.buffer,
+      contentType: processed.mimeType,
+    });
+
+    try {
+      const migrated = await this.prisma.vehicleMedia.update({
+        where: { id_tenantId: { id: media.id, tenantId: media.tenantId } },
+        data: {
+          storageKey: uploaded.key,
+          url: uploaded.url,
+          mimeType: processed.mimeType,
+          size: processed.buffer.length,
+          width: processed.width,
+          height: processed.height,
+        },
+      });
+      return { ...migrated, url: await this.storage.getUrl(uploaded.key) };
+    } catch (error) {
+      await this.storage.delete(uploaded.key);
+      throw error;
+    }
   }
 }

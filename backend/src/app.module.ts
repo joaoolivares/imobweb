@@ -12,6 +12,7 @@ import { CampaignsModule } from './modules/campaigns/campaigns.module';
 import { QrCodeModule } from './modules/qrcode/qrcode.module';
 import { MarketplacesModule } from './modules/marketplaces/marketplaces.module';
 import { TenantSettingsModule } from './modules/tenant-settings/tenant-settings.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { TenantSettingsModule } from './modules/tenant-settings/tenant-settings.
     HealthModule,
     TenantSettingsModule,
     PublicVehiclesModule,
+    DashboardModule,
   ],
 })
 export class AppModule {}
