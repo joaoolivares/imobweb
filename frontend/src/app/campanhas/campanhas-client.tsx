@@ -11,7 +11,6 @@ import {
   CarFront,
   CheckCircle2,
   Clock3,
-  Eye,
   Megaphone,
   Pencil,
   Plus,
@@ -201,7 +200,7 @@ export default function CampanhasClient() {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'campanhas-autocarro.csv';
+    link.download = 'campanhas-revendawebcar.csv';
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -316,10 +315,12 @@ export default function CampanhasClient() {
                   <div className="flex min-w-0 flex-1 flex-col justify-between gap-3">
                     <div>
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="[font-family:'Space_Grotesk',sans-serif] text-base font-bold text-[#191c1e] transition-colors group-hover:text-[#b70011]">{campaign.name}</h2>
+                        <Link href={`/campanhas/${campaign.id}`} className="group/details min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dc2626]">
+                          <h2 className="[font-family:'Space_Grotesk',sans-serif] text-base font-bold text-[#191c1e] transition-colors group-hover/details:text-[#b70011]">{campaign.name}</h2>
+                          <p className="line-clamp-2 text-xs leading-5 text-[#667085] transition-colors group-hover/details:text-[#343a46]">{campaign.description || 'Sem descrição cadastrada.'}</p>
+                        </Link>
                         <span className="inline-flex items-center gap-1.5 rounded-md bg-[#f2f4f6] px-2 py-1 text-[10px] font-semibold text-[#475467]"><CalendarDays className="size-3.5" />{formatDate(campaign.startAt)} até {formatDate(campaign.endAt)}</span>
                       </div>
-                      <p className="line-clamp-2 text-xs leading-5 text-[#667085]">{campaign.description || 'Sem descrição cadastrada.'}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         <span className={`rounded-md px-2 py-1 text-[10px] font-semibold ${groupStyles[group]}`}>{groupLabels[group]}</span>
                         {(campaign.vehicles ?? []).slice(0, 3).map(vehicle => <span key={vehicle.id} className="rounded-md bg-[#f2f4f6] px-2 py-1 text-[10px] text-[#475467]">{vehicle.brand} {vehicle.model}</span>)}
@@ -340,7 +341,6 @@ export default function CampanhasClient() {
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[#e6e8ea] pt-3 xl:w-40 xl:flex-col xl:items-stretch xl:justify-center xl:border-l xl:border-t-0 xl:pl-4 xl:pt-0">
                     <p className="hidden items-center justify-center gap-1 text-[9px] text-[#667085] xl:flex"><Clock3 className="size-3" />{group === 'draft' ? 'Aguardando publicação' : group === 'scheduled' ? 'Início programado' : group === 'active' ? 'Campanha em andamento' : 'Campanha encerrada'}</p>
-                    <Link href={`/campanhas/${campaign.id}`} className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#e6e8ea] px-3 text-xs font-semibold text-[#343a46] transition hover:bg-[#d8dadc] xl:flex-none"><Eye className="size-3.5" /> Ver detalhes</Link>
                     {canManage && <Button variant="secondary" disabled={isBusy} onClick={() => router.push(`/campanhas/${campaign.id}/edit`)} className="min-h-9 flex-1 gap-1.5 bg-[#f2f4f6] px-3 text-xs text-[#343a46] hover:bg-[#e6e8ea] xl:flex-none"><Pencil className="size-3.5" /> Editar</Button>}
                     <div className="flex flex-1 gap-2 xl:flex-none">
                       {canManage && nextStatus && <Button variant="ghost" disabled={isBusy} onClick={() => void updateCampaignStatus(campaign, nextStatus)} className={`min-h-9 flex-1 gap-1.5 px-3 text-xs ${nextStatus === 'DRAFT' ? 'text-amber-800 hover:bg-amber-50' : 'text-emerald-800 hover:bg-emerald-50'} xl:flex-none`}>{nextStatus === 'DRAFT' ? <CheckCircle2 className="size-3.5" /> : <Megaphone className="size-3.5" />}{isBusy ? 'Salvando' : nextAction}</Button>}

@@ -1,4 +1,4 @@
-// Prisma schema for Autocarro SaaS
+// Prisma schema for RevendaWebCar SaaS
 generator client {
   provider = "prisma-client-js"
 }
@@ -80,8 +80,10 @@ model TenantSettings {
   socialLinks   Json?
   phone         String?
   whatsapp      String?
+  contactEmail  String?
   address       Json?
   description   String?
+  storefrontContent Json?
   theme         Json?
   seo           Json?
   createdAt     DateTime @default(now())

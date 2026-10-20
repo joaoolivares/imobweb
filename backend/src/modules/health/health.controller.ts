@@ -12,7 +12,7 @@ export class HealthController {
     return {
       status: 'ok',
       timestamp: new Date().toISOString(),
-      service: 'autocarro-api',
+      service: 'revendawebcar-api',
       version: '1.0.0',
     };
   }

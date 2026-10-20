@@ -237,12 +237,15 @@ export class DashboardService {
     };
   }
 
-  async listRecentLeads(tenantId: string) {
+  async listRecentLeads(tenantId: string, limit = 8, includeClosed = false) {
     return this.prisma.lead.findMany({
-      where: { tenantId, status: { notIn: CLOSED_LEAD_STATUSES } },
+      where: {
+        tenantId,
+        ...(includeClosed ? {} : { status: { notIn: CLOSED_LEAD_STATUSES } }),
+      },
       orderBy: [{ needsAction: 'desc' }, { createdAt: 'desc' }],
-      take: 8,
-      include: { vehicle: { select: { brand: true, model: true, year: true } } },
+      take: Math.min(Math.max(limit, 1), 100),
+      include: { vehicle: { select: { brand: true, model: true, year: true, price: true } } },
     });
   }
 
@@ -250,7 +253,7 @@ export class DashboardService {
     if (dto.vehicleId) await this.ensureVehicle(tenantId, dto.vehicleId);
     return this.prisma.lead.create({
       data: { ...dto, tenantId, source: 'DASHBOARD', status: LeadStatus.NEW, needsAction: true },
-      include: { vehicle: { select: { brand: true, model: true, year: true } } },
+      include: { vehicle: { select: { brand: true, model: true, year: true, price: true } } },
     });
   }
 
@@ -263,7 +266,7 @@ export class DashboardService {
     return this.prisma.lead.update({
       where: { id },
       data: { ...dto, ...(needsAction !== undefined ? { needsAction } : {}) },
-      include: { vehicle: { select: { brand: true, model: true, year: true } } },
+      include: { vehicle: { select: { brand: true, model: true, year: true, price: true } } },
     });
   }
 

@@ -28,28 +28,49 @@
 body { background: var(--background); color: var(--foreground); }
 button, input, textarea, select { font: inherit; }
 
-@keyframes autocarro-loading-drive {
+.settings-shell {
+	--background: #f7f9fb;
+	--foreground: #191c1e;
+	--card: #ffffff;
+	--card-foreground: #191c1e;
+	--primary: #b70011;
+	--primary-foreground: #ffffff;
+	--secondary: #f0f2f5;
+	--secondary-foreground: #343a46;
+	--muted: #f0f2f5;
+	--muted-foreground: #59637b;
+	--accent: #fcebed;
+	--accent-foreground: #8f0010;
+	--destructive: #b70011;
+	--destructive-foreground: #ffffff;
+	--border: #e0e3e5;
+	--input: #e0e3e5;
+	--ring: #b70011;
+	--radius: 0.5rem;
+}
+
+@keyframes revendawebcar-loading-drive {
 	0%, 100% { left: 0; }
 	50% { left: calc(100% - 2rem); }
 }
 
-@keyframes autocarro-loading-progress {
+@keyframes revendawebcar-loading-progress {
 	0% { transform: translateX(-110%); }
 	100% { transform: translateX(330%); }
 }
 
-.autocarro-loading-car {
-	animation: autocarro-loading-drive 1.8s ease-in-out infinite;
+.revendawebcar-loading-car {
+	animation: revendawebcar-loading-drive 1.8s ease-in-out infinite;
 }
 
-.autocarro-loading-progress {
-	animation: autocarro-loading-progress 1.4s ease-in-out infinite;
+.revendawebcar-loading-progress {
+	animation: revendawebcar-loading-progress 1.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.autocarro-loading-car,
-	.autocarro-loading-progress {
+	.revendawebcar-loading-car,
+	.revendawebcar-loading-progress {
 		animation: none;
 	}
-	.autocarro-loading-car { left: calc(50% - 1rem); }
+	.revendawebcar-loading-car { left: calc(50% - 1rem); }
 }

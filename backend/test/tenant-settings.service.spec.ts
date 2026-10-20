@@ -16,8 +16,14 @@ describe('TenantSettingsService', () => {
     socialLinks: { instagram: '@lojaa' },
     phone: null,
     whatsapp: null,
+    contactEmail: 'contato@loja-a.com.br',
     address: null,
     description: null,
+    storefrontContent: {
+      heroTitle: 'Seu próximo carro',
+      aboutDescription: 'Uma história breve sobre a loja.',
+      internalSecret: 'não publicar',
+    },
     theme: { mode: 'light' },
     seo: { title: 'Loja A' },
   };
@@ -40,6 +46,7 @@ describe('TenantSettingsService', () => {
 
     expect(result.tenantSlug).toBe('loja-a');
     expect(result.displayName).toBe('Loja A');
+    expect(result.contactEmail).toBe('contato@loja-a.com.br');
     expect(prisma.tenantSettings.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ where: { tenantId: 'tenant-a' } })
     );
@@ -58,6 +65,12 @@ describe('TenantSettingsService', () => {
     const result = await service.getPublicByIdentifier('loja-b.com.br');
 
     expect(result.tenantSlug).toBe('loja-b');
+    expect(result.contactEmail).toBeNull();
+    expect(result.storefrontContent).toMatchObject({
+      heroTitle: 'Seu próximo carro',
+      aboutDescription: 'Uma história breve sobre a loja.',
+    });
+    expect(result.storefrontContent).not.toHaveProperty('internalSecret');
     expect(prisma.tenant.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { OR: [{ slug: 'loja-b.com.br' }, { settings: { customDomain: 'loja-b.com.br' } }] },
@@ -88,16 +101,50 @@ describe('TenantSettingsService', () => {
         logoUrl: 'https://cdn/logo-a.svg',
         colors: { primary: '#112233' },
       },
+      content: {
+        storefrontContent: {
+          heroTitle: 'Seu próximo carro',
+          aboutDescription: 'Uma história breve sobre a loja.',
+        },
+      },
       seo: { title: 'Loja A' },
     });
+    expect(result.content.storefrontContent).not.toHaveProperty('internalSecret');
     expect(result.branding.tokens).toEqual({
       version: 1,
       themeName: null,
       fontFamily: null,
       radius: null,
     });
-    expect(prisma.tenant.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: { OR: [{ slug: 'loja-b.com.br' }, { settings: { customDomain: 'loja-b.com.br' } }] },
-    }));
+    expect(prisma.tenant.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { OR: [{ slug: 'loja-b.com.br' }, { settings: { customDomain: 'loja-b.com.br' } }] },
+      })
+    );
+  });
+
+  it('returns a validated storefront template and defaults unknown values to showroom', async () => {
+    const prisma = {
+      tenant: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({
+            ...tenantA,
+            settings: { ...settingsA, theme: { storefrontTemplate: 'boutique' } },
+          })
+          .mockResolvedValueOnce({
+            ...tenantB,
+            settings: { ...settingsA, theme: { storefrontTemplate: 'custom-template' } },
+          }),
+      },
+    };
+    const service = new TenantSettingsService(prisma as never);
+
+    await expect(service.getLayoutMerchant('loja-a')).resolves.toMatchObject({
+      storefrontTemplate: 'boutique',
+    });
+    await expect(service.getLayoutMerchant('loja-b')).resolves.toMatchObject({
+      storefrontTemplate: 'showroom',
+    });
   });
 });

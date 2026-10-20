@@ -49,6 +49,7 @@ describe('Authentication (e2e)', () => {
       expect(response.body).toHaveProperty('name', 'Test User');
       expect(response.body).toHaveProperty('role', 'OWNER');
       expect(response.body).not.toHaveProperty('passwordHash');
+      expect(database.tenants[0].name).toBe('Revenda de Test User');
     });
 
     it('should return 409 if email already exists', async () => {

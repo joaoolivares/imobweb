@@ -20,4 +20,32 @@ export class BffController {
   getBranding(@Param('identifier') identifier: string): Promise<Record<string, unknown>> {
     return this.bffService.getBranding(identifier);
   }
+
+  @Get('fipe/cars/brands')
+  @UseGuards(BffAuthGuard)
+  getFipeCarBrands() {
+    return this.bffService.getFipeCarBrands();
+  }
+
+  @Get('fipe/cars/brands/:brandId/models')
+  @UseGuards(BffAuthGuard)
+  getFipeCarModels(@Param('brandId') brandId: string) {
+    return this.bffService.getFipeCarModels(brandId);
+  }
+
+  @Get('fipe/cars/brands/:brandId/models/:modelId/years')
+  @UseGuards(BffAuthGuard)
+  getFipeCarYears(@Param('brandId') brandId: string, @Param('modelId') modelId: string) {
+    return this.bffService.getFipeCarYears(brandId, modelId);
+  }
+
+  @Get('fipe/cars/brands/:brandId/models/:modelId/years/:yearId')
+  @UseGuards(BffAuthGuard)
+  getFipeCarPrice(
+    @Param('brandId') brandId: string,
+    @Param('modelId') modelId: string,
+    @Param('yearId') yearId: string
+  ) {
+    return this.bffService.getFipeCarPrice(brandId, modelId, yearId);
+  }
 }

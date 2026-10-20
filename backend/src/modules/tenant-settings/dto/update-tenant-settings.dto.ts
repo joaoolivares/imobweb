@@ -1,4 +1,63 @@
-import { IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsEmail, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { ValidateNested } from 'class-validator';
+
+export class StorefrontContentDto {
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  heroTitle?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  heroDescription?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  inventoryTitle?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(300)
+  inventoryDescription?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(120)
+  aboutTitle?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  aboutDescription?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  contactTitle?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(400)
+  contactDescription?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(300)
+  vehicleContactNote?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  financeTitle?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(300)
+  financeDisclaimer?: string;
+}
 
 export class UpdateTenantSettingsDto {
   @IsString()
@@ -45,6 +104,11 @@ export class UpdateTenantSettingsDto {
   @IsOptional()
   whatsapp?: string;
 
+  @IsEmail()
+  @IsOptional()
+  @MaxLength(254)
+  contactEmail?: string;
+
   @IsObject()
   @IsOptional()
   address?: Record<string, string>;
@@ -52,6 +116,12 @@ export class UpdateTenantSettingsDto {
   @IsString()
   @IsOptional()
   description?: string;
+
+  @IsObject()
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => StorefrontContentDto)
+  storefrontContent?: StorefrontContentDto;
 
   @IsObject()
   @IsOptional()

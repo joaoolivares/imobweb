@@ -33,7 +33,7 @@ export class AuthService {
 
     const tenant = await this.prisma.tenant.create({
       data: {
-        name: `${name}'s store`,
+        name: `Revenda de ${name}`,
         slug,
       },
     });

@@ -24,6 +24,12 @@ import { useAuth } from '@/lib/authContext';
 const formatCurrency = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
+function parseFipeAmount(price: string): number | null {
+  const normalized = price.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+  const amount = Number(normalized);
+  return Number.isFinite(amount) ? amount : null;
+}
+
 function parseCurrencyInput(value: string): number | null {
   const normalized = value.replace(/[^\d.,]/g, '');
   if (!normalized) return null;
@@ -95,6 +101,21 @@ interface DashboardVehicleOption {
   status: string;
 }
 
+interface FipeOption {
+  code: string;
+  name: string;
+}
+
+interface FipePrice {
+  brand: string;
+  model: string;
+  modelYear: number;
+  price: string;
+  codeFipe: string;
+  referenceMonth: string;
+  fuel: string;
+}
+
 interface DashboardFeaturedVehicle extends DashboardVehicleOption {
   version: string | null;
   modelYear: number;
@@ -160,6 +181,7 @@ export function DashboardOverview() {
   const { user, merchants, fetch: authFetch } = useAuth();
   const router = useRouter();
   const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+  const bffApiUrl = process.env.NEXT_PUBLIC_BFF_BASE_URL || 'http://localhost:3002';
   const activeMerchant = merchants.find(merchant => merchant.idSeller === user?.tenantId);
   const [overviewData, setOverviewData] = useState<DashboardOverviewData | null>(null);
   const [recentLeads, setRecentLeads] = useState<DashboardLead[]>([]);
@@ -180,9 +202,96 @@ export function DashboardOverview() {
   const [salesHistory, setSalesHistory] = useState<SalesHistoryData | null>(null);
   const [salesHistoryLoading, setSalesHistoryLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [vehicleValue, setVehicleValue] = useState('120000');
+  const [vehicleValue, setVehicleValue] = useState('');
   const [downPaymentPercent, setDownPaymentPercent] = useState('30');
   const [term, setTerm] = useState('48');
+  const [fipeBrands, setFipeBrands] = useState<FipeOption[]>([]);
+  const [fipeModels, setFipeModels] = useState<FipeOption[]>([]);
+  const [fipeYears, setFipeYears] = useState<FipeOption[]>([]);
+  const [fipeBrandCode, setFipeBrandCode] = useState('');
+  const [fipeModelCode, setFipeModelCode] = useState('');
+  const [fipeYearCode, setFipeYearCode] = useState('');
+  const [fipePrice, setFipePrice] = useState<FipePrice | null>(null);
+  const [fipeLoading, setFipeLoading] = useState(false);
+  const [fipeError, setFipeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const loadFipeBrands = async () => {
+      try {
+        const response = await authFetch(`${bffApiUrl}/fipe/cars/brands`);
+        if (!response.ok) throw new Error('Não foi possível carregar as marcas FIPE.');
+        const brands = await response.json() as FipeOption[];
+        if (!cancelled) setFipeBrands(brands);
+      } catch (cause: unknown) {
+        if (!cancelled) setFipeError(cause instanceof Error ? cause.message : 'Erro ao carregar a FIPE.');
+      }
+    };
+    void loadFipeBrands();
+    return () => { cancelled = true; };
+  }, [authFetch, bffApiUrl, user]);
+
+  const handleFipeBrandChange = async (brandCode: string) => {
+    setFipeBrandCode(brandCode);
+    setFipeModelCode('');
+    setFipeYearCode('');
+    setFipeModels([]);
+    setFipeYears([]);
+    setFipePrice(null);
+    if (!brandCode) return;
+    setFipeLoading(true);
+    setFipeError(null);
+    try {
+      const response = await authFetch(`${bffApiUrl}/fipe/cars/brands/${encodeURIComponent(brandCode)}/models`);
+      if (!response.ok) throw new Error('Não foi possível carregar os modelos FIPE.');
+      setFipeModels(await response.json());
+    } catch (cause: unknown) {
+      setFipeError(cause instanceof Error ? cause.message : 'Erro ao carregar modelos FIPE.');
+    } finally {
+      setFipeLoading(false);
+    }
+  };
+
+  const handleFipeModelChange = async (modelCode: string) => {
+    setFipeModelCode(modelCode);
+    setFipeYearCode('');
+    setFipeYears([]);
+    setFipePrice(null);
+    if (!fipeBrandCode || !modelCode) return;
+    setFipeLoading(true);
+    setFipeError(null);
+    try {
+      const response = await authFetch(`${bffApiUrl}/fipe/cars/brands/${encodeURIComponent(fipeBrandCode)}/models/${encodeURIComponent(modelCode)}/years`);
+      if (!response.ok) throw new Error('Não foi possível carregar os anos-modelo FIPE.');
+      setFipeYears(await response.json());
+    } catch (cause: unknown) {
+      setFipeError(cause instanceof Error ? cause.message : 'Erro ao carregar anos FIPE.');
+    } finally {
+      setFipeLoading(false);
+    }
+  };
+
+  const handleFipeYearChange = async (yearCode: string) => {
+    setFipeYearCode(yearCode);
+    setFipePrice(null);
+    if (!fipeBrandCode || !fipeModelCode || !yearCode) return;
+    setFipeLoading(true);
+    setFipeError(null);
+    try {
+      const response = await authFetch(`${bffApiUrl}/fipe/cars/brands/${encodeURIComponent(fipeBrandCode)}/models/${encodeURIComponent(fipeModelCode)}/years/${encodeURIComponent(yearCode)}`);
+      if (!response.ok) throw new Error('Não foi possível consultar o preço FIPE.');
+      const result = await response.json() as FipePrice;
+      const amount = parseFipeAmount(result.price);
+      if (amount === null) throw new Error('A FIPE retornou um preço inválido.');
+      setFipePrice(result);
+      setVehicleValue(String(amount));
+    } catch (cause: unknown) {
+      setFipeError(cause instanceof Error ? cause.message : 'Erro ao consultar a FIPE.');
+    } finally {
+      setFipeLoading(false);
+    }
+  };
 
   const refreshDashboardData = async () => {
     const data = await fetchDashboardData(authFetch, apiUrl ?? '');
@@ -555,7 +664,6 @@ export function DashboardOverview() {
             </div>
             <div className="mb-4 mt-1 flex items-center justify-between gap-2">
               <p className="text-xs leading-5 text-[#667085]">{leadsSummary?.requiresActionCount ?? 0} requerem ação rápida</p>
-              <Button type="button" variant="ghost" onClick={() => setLeadFormOpen(open => !open)} className="h-8 gap-1 px-2 text-xs font-semibold text-[#b70011]"><Plus className="size-3.5" /> Novo lead</Button>
             </div>
 
             {leadFormOpen && <form onSubmit={handleCreateLead} className="mb-4 space-y-2 rounded-lg border border-[#e0e3e5] bg-[#f7f9fb] p-3">
@@ -584,6 +692,33 @@ export function DashboardOverview() {
               <span className="text-[10px] text-[#667085]">Taxa 1,29% a.m.</span>
             </div>
             <p className="mb-4 mt-3 text-xs text-[#667085]">Estimativa de financiamento para atendimento em loja.</p>
+            <div className="mb-4 space-y-2.5">
+              <label className="block text-[11px] font-semibold text-[#59637b]">Marca
+                <select aria-label="Marca do veículo FIPE" value={fipeBrandCode} onChange={event => void handleFipeBrandChange(event.target.value)} disabled={!fipeBrands.length || fipeLoading} className="mt-1 h-10 w-full rounded-lg border border-transparent bg-[#e9edf1] px-3 text-sm font-medium text-[#191c1e] outline-none focus:border-[#dc2626]/30 focus:ring-2 focus:ring-[#dc2626]/10 disabled:opacity-60">
+                  <option value="">{fipeBrands.length ? 'Selecione a marca' : 'Marcas indisponíveis'}</option>
+                  {fipeBrands.map(brand => <option key={brand.code} value={brand.code}>{brand.name}</option>)}
+                </select>
+              </label>
+              <label className="block text-[11px] font-semibold text-[#59637b]">Modelo
+                <select aria-label="Modelo do veículo FIPE" value={fipeModelCode} onChange={event => void handleFipeModelChange(event.target.value)} disabled={!fipeBrandCode || !fipeModels.length || fipeLoading} className="mt-1 h-10 w-full rounded-lg border border-transparent bg-[#e9edf1] px-3 text-sm font-medium text-[#191c1e] outline-none focus:border-[#dc2626]/30 focus:ring-2 focus:ring-[#dc2626]/10 disabled:opacity-60">
+                  <option value="">{fipeModels.length ? 'Selecione o modelo' : 'Selecione uma marca'}</option>
+                  {fipeModels.map(model => <option key={model.code} value={model.code}>{model.name}</option>)}
+                </select>
+              </label>
+              <label className="block text-[11px] font-semibold text-[#59637b]">Ano-modelo
+                <select aria-label="Ano-modelo FIPE" value={fipeYearCode} onChange={event => void handleFipeYearChange(event.target.value)} disabled={!fipeModelCode || !fipeYears.length || fipeLoading} className="mt-1 h-10 w-full rounded-lg border border-transparent bg-[#e9edf1] px-3 text-sm font-medium text-[#191c1e] outline-none focus:border-[#dc2626]/30 focus:ring-2 focus:ring-[#dc2626]/10 disabled:opacity-60">
+                  <option value="">{fipeYears.length ? 'Selecione o ano-modelo' : 'Selecione um modelo'}</option>
+                  {fipeYears.map(year => <option key={year.code} value={year.code}>{year.name}</option>)}
+                </select>
+              </label>
+              {fipeLoading && <p role="status" className="text-[11px] text-[#667085]">Consultando Tabela FIPE...</p>}
+              {fipeError && <p role="alert" className="text-[11px] text-[#b70011]">{fipeError}</p>}
+              {fipePrice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+                <p className="text-xs font-semibold text-[#191c1e]">{fipePrice.brand} {fipePrice.model} · {fipePrice.modelYear}</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-emerald-800">{fipePrice.price}</p>
+                <p className="mt-1 text-[10px] text-[#59637b]">Referência {fipePrice.referenceMonth} · Código FIPE {fipePrice.codeFipe}</p>
+              </div>}
+            </div>
             <label htmlFor="finance-price" className="mb-1 block text-[11px] font-semibold text-[#59637b]">Valor do veículo</label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#59637b]">R$</span>
@@ -608,17 +743,6 @@ export function DashboardOverview() {
               </div>
               <HandCoins className="mb-1 size-5 text-[#b70011]" />
             </div>
-          </section>
-
-          <section id="fipe" className="scroll-mt-24 flex items-center justify-between gap-3 rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
-            <div className="flex items-center gap-3">
-              <span className="grid size-9 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><BadgePercent className="size-5" /></span>
-              <div>
-                <h2 className="text-sm font-semibold text-[#191c1e]">Análise FIPE</h2>
-                <p className="text-[11px] text-[#667085]">Base comparativa do estoque</p>
-              </div>
-            </div>
-            <div className="text-right"><span className="block text-sm font-bold text-emerald-700">-3,2%</span><span className="text-[10px] text-[#667085]">média abaixo</span></div>
           </section>
         </div>
       </div>

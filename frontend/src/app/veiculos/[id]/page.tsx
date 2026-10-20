@@ -18,10 +18,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Download,
   FileText,
   Fuel,
   Gauge,
   ImagePlus,
+  Loader2,
   MessageCircle,
   MoreVertical,
   Palette,
@@ -31,6 +33,7 @@ import {
   Settings2,
   Trash2,
   TrendingUp,
+  X,
 } from 'lucide-react';
 
 interface VehicleDetails {
@@ -73,6 +76,10 @@ export default function VehicleDetailPage() {
   const [vehicle, setVehicle] = useState<VehicleDetails | null>(null);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [proposalCopied, setProposalCopied] = useState(false);
+  const [isQrDrawerOpen, setIsQrDrawerOpen] = useState(false);
+  const [qrCodeData, setQrCodeData] = useState<{ imageDataUrl: string } | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrError, setQrError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!vehicleId || !user) return;
@@ -190,8 +197,64 @@ export default function VehicleDetailPage() {
     }
   };
 
-  const handleViewQRCode = () => {
-    router.push(`/qrcode/vehicle/${vehicleId}`);
+  const handleOpenQRCodeDrawer = async () => {
+    setIsQrDrawerOpen(true);
+    if (qrCodeData) return;
+
+    setQrLoading(true);
+    setQrError(null);
+    try {
+      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/vehicles/${vehicleId}/qrcode`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Não foi possível gerar o QR Code');
+      }
+
+      const data = await response.json() as { imageDataUrl: string };
+      setQrCodeData(data);
+    } catch (err: unknown) {
+      setQrError(err instanceof Error ? err.message : 'Erro ao gerar QR Code');
+    } finally {
+      setQrLoading(false);
+    }
+  };
+
+  const handleDownloadQr = () => {
+    if (!qrCodeData?.imageDataUrl) return;
+    const link = document.createElement('a');
+    link.href = qrCodeData.imageDataUrl;
+    link.download = `qr-code-veiculo-${vehicle?.brand ?? ''}-${vehicle?.model ?? ''}-${vehicleId}.png`;
+    link.click();
+  };
+
+  const handlePrintQr = () => {
+    if (!qrCodeData?.imageDataUrl) return;
+    const printWindow = window.open('', '_blank');
+    printWindow?.document.write(`
+      <html>
+        <head>
+          <title>QR Code - ${vehicle?.brand ?? ''} ${vehicle?.model ?? ''}</title>
+          <style>
+            body { font-family: sans-serif; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 90vh; margin: 0; text-align: center; }
+            h2 { margin-bottom: 4px; }
+            p { margin-top: 0; color: #555; }
+            img { max-width: 280px; height: auto; margin-top: 16px; }
+          </style>
+        </head>
+        <body>
+          <h2>${vehicle?.brand ?? ''} ${vehicle?.model ?? ''}</h2>
+          <p>${vehicle?.year ?? ''}${vehicle?.modelYear ? ` / ${vehicle.modelYear}` : ''} • ${formatPrice(vehicle?.price ?? 0)}</p>
+          <img src="${qrCodeData.imageDataUrl}" alt="QR Code" />
+        </body>
+      </html>
+    `);
+    printWindow?.document.close();
+    printWindow?.focus();
+    printWindow?.print();
   };
 
   const handlePrint = () => window.print();
@@ -264,6 +327,14 @@ export default function VehicleDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              type="button"
+              onClick={handleOpenQRCodeDrawer}
+              className="gap-2 border border-[#e0e3e5] bg-white text-[#343a46] hover:bg-[#f2f4f6]"
+            >
+              <QrCode className="size-4 text-[#b70011]" /> QR Code
+            </Button>
             <Button variant="secondary" onClick={handlePrint} className="gap-2 border border-[#e0e3e5] bg-white text-[#343a46] hover:bg-[#f2f4f6]">
               <Printer className="size-4" /> Imprimir ficha
             </Button>
@@ -279,11 +350,6 @@ export default function VehicleDetailPage() {
                 <MoreVertical className="size-5" />
               </summary>
               <div className="absolute right-0 top-12 z-20 grid min-w-48 gap-1 rounded-lg border border-[#e0e3e5] bg-white p-1.5 shadow-lg">
-                {canManageVehicle && (
-                  <button type="button" onClick={handleViewQRCode} className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-[#343a46] hover:bg-[#f2f4f6]">
-                    <QrCode className="size-4" /> Abrir QR Code
-                  </button>
-                )}
                 {(user?.role === Role.OWNER || user?.role === Role.ADMIN) && (
                   <button type="button" onClick={handleDelete} className="flex items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-[#ba1a1a] hover:bg-[#fff1f0]">
                     <Trash2 className="size-4" /> Excluir veículo
@@ -384,23 +450,7 @@ export default function VehicleDetailPage() {
                 </p>
               </div>
 
-              <div className="mt-5 flex flex-col gap-3 rounded-lg bg-gradient-to-r from-[#f2f4f6] to-[#e6e8ea] p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#b70011]/10 text-[#b70011]"><TrendingUp className="size-5" /></span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[10px] font-bold uppercase text-[#667085]">Referência de mercado (FIPE)</p>
-                      <span className="rounded bg-white px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#667085]">Demonstração</span>
-                    </div>
-                    <p className="mt-1 text-sm font-bold text-[#191c1e]">
-                      {formatPrice(mockMarketPrice)} <span className="font-medium text-emerald-700">({mockMarketPremium}% acima)</span>
-                    </p>
-                  </div>
-                </div>
-                <Button variant="secondary" disabled title="Consulta FIPE será integrada posteriormente" className="shrink-0 gap-2 border border-[#e0e3e5] bg-white text-xs text-[#343a46]">
-                  <TrendingUp className="size-3.5" /> Histórico FIPE
-                </Button>
-              </div>
+             
             </section>
           </div>
 
@@ -452,25 +502,110 @@ export default function VehicleDetailPage() {
                 <span>Ref. #{vehicle.id.slice(0, 8).toUpperCase()}</span>
               </div>
             </section>
-
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-5">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#f2f4f6] text-[#b70011]"><Activity className="size-5" /></span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[10px] font-bold uppercase text-[#667085]">Interesse no estoque</p>
-                    <span className="rounded bg-[#f2f4f6] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#667085]">Demonstração</span>
-                  </div>
-                  <p className="mt-1 text-sm font-bold text-[#191c1e]">{mockWeeklyLeads} leads esta semana</p>
-                </div>
-              </div>
-              <Button variant="ghost" disabled title="Painel de leads será integrado posteriormente" className="gap-1 text-xs text-[#b70011]">
-                Ver leads <TrendingUp className="size-3.5" />
-              </Button>
-            </section>
           </div>
         </div>
       </div>
+
+      {/* Drawer do QR Code */}
+      {isQrDrawerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="qr-drawer-title"
+          className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm transition-opacity"
+          onClick={() => setIsQrDrawerOpen(false)}
+        >
+          <aside
+            className="relative flex h-full w-full max-w-md flex-col justify-between border-l border-[#e0e3e5] bg-white p-6 shadow-2xl transition-transform"
+            onClick={e => e.stopPropagation()}
+          >
+            <div>
+              <div className="flex items-center justify-between border-b border-[#e0e3e5] pb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid size-9 place-items-center rounded-lg bg-[#fff0ef] text-[#b70011]">
+                    <QrCode className="size-5" />
+                  </span>
+                  <div>
+                    <h2 id="qr-drawer-title" className="[font-family:'Space_Grotesk',sans-serif] text-lg font-bold text-[#191c1e]">
+                      QR Code do Veículo
+                    </h2>
+                    <p className="text-xs text-[#667085]">Acesso rápido à página pública</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Fechar"
+                  onClick={() => setIsQrDrawerOpen(false)}
+                  className="grid size-8 place-items-center rounded-lg text-[#667085] hover:bg-[#f2f4f6] hover:text-[#191c1e]"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+
+              <div className="mt-6 flex flex-col items-center">
+                {qrLoading ? (
+                  <div className="flex h-64 w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#e0e3e5] bg-[#f8fafc]">
+                    <Loader2 className="size-8 animate-spin text-[#b70011]" />
+                    <p className="text-xs text-[#667085]">Gerando QR Code do veículo...</p>
+                  </div>
+                ) : qrError ? (
+                  <div className="flex h-64 w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-red-200 bg-red-50 p-4 text-center text-red-700">
+                    <p className="text-xs font-semibold">{qrError}</p>
+                    <Button variant="secondary" onClick={handleOpenQRCodeDrawer} className="h-8 text-xs">
+                      Tentar novamente
+                    </Button>
+                  </div>
+                ) : qrCodeData ? (
+                  <div className="flex flex-col items-center">
+                    <div className="rounded-2xl border border-[#e0e3e5] bg-white p-4 shadow-sm">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={qrCodeData.imageDataUrl}
+                        alt={`QR Code - ${vehicle.brand} ${vehicle.model}`}
+                        className="size-56 object-contain"
+                      />
+                    </div>
+                    <div className="mt-4 text-center">
+                      <p className="[font-family:'Space_Grotesk',sans-serif] text-base font-bold text-[#191c1e]">
+                        {vehicle.brand} {vehicle.model}
+                      </p>
+                      <p className="text-xs text-[#667085]">
+                        {vehicle.year}{vehicle.modelYear ? ` / ${vehicle.modelYear}` : ''} • {formatPrice(vehicle.price)}
+                      </p>
+                      <p className="mt-2 max-w-xs text-[11px] text-[#98a2b3]">
+                        Aponte a câmera do celular para abrir diretamente a página pública do veículo.
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="border-t border-[#e0e3e5] pt-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={handleDownloadQr}
+                  disabled={!qrCodeData || qrLoading}
+                  className="w-full justify-center gap-2 border border-[#e0e3e5] bg-white text-xs font-semibold text-[#343a46] hover:bg-[#f2f4f6]"
+                >
+                  <Download className="size-4 text-[#b70011]" /> Baixar imagem
+                </Button>
+                <Button
+                  variant="primary"
+                  type="button"
+                  onClick={handlePrintQr}
+                  disabled={!qrCodeData || qrLoading}
+                  className="w-full justify-center gap-2 bg-[#b70011] text-xs font-semibold text-white hover:bg-[#99000e]"
+                >
+                  <Printer className="size-4" /> Imprimir
+                </Button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
     </DashboardLayout>
   );
 }

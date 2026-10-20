@@ -2,18 +2,27 @@
 
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/lib/authContext';
-import { useRouter, useParam } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { UserForm } from '@/components/users/UserForm';
 import { Button } from '@/components/ui/button';
 import { Role } from '@/lib/role';
 
+interface InitialUserData {
+  name: string;
+  email: string;
+  role: Role;
+  isActive: boolean;
+  password?: string;
+}
+
 export default function EditUserPage() {
-  const { user } = useAuth();
+  const { user, fetch: authFetch } = useAuth();
   const router = useRouter();
-  const userId = useParam('id');
+  const params = useParams<{ id: string }>();
+  const userId = params?.id;
   const [loading, setLoading] = useState<boolean>(true);
-  const [initialData, setInitialData] = useState<any>(null);
+  const [initialData, setInitialData] = useState<InitialUserData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -24,11 +33,12 @@ export default function EditUserPage() {
   }, [user, router]);
 
   useEffect(() => {
+    if (!userId || !user) return;
+    let cancelled = false;
+
     const fetchUser = async () => {
-      setLoading(true);
-      setError(null);
       try {
-        const response = await user.fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/${userId}`, {
+        const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/${userId}`, {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -41,25 +51,33 @@ export default function EditUserPage() {
         }
 
         const data = await response.json();
-        // We don't have the password in the response, so we leave it blank.
-        setInitialData({
-          email: data.email,
-          password: '', // We don't have the password, so we leave it blank for the user to fill if they want to change it.
-          name: data.name,
-          role: data.role,
-          isActive: data.isActive,
-        });
+        if (!cancelled) {
+          setInitialData({
+            email: data.email,
+            password: '',
+            name: data.name,
+            role: data.role,
+            isActive: data.isActive,
+          });
+          setError(null);
+        }
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'An unknown error occurred');
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'An unknown error occurred');
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    if (userId) {
-      fetchUser();
-    }
-  }, [userId, user]);
+    void fetchUser();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, user, authFetch]);
 
   if (loading) {
     return (
@@ -92,20 +110,24 @@ export default function EditUserPage() {
 
   const handleSubmit = async (data: {
     email: string;
-    password: string;
+    password?: string;
     name: string;
     role: string;
-    isActive: boolean;
+    isActive?: boolean;
   }) => {
     setLoading(true);
     try {
-      // If the password is empty, we don't include it in the update request
-      const updateData = { ...data };
-      if (updateData.password === '') {
-        delete updateData.password;
+      const updateData: Record<string, unknown> = {
+        email: data.email,
+        name: data.name,
+        role: data.role,
+        isActive: data.isActive,
+      };
+      if (data.password && data.password.trim() !== '') {
+        updateData.password = data.password;
       }
 
-      const response = await user.fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/${userId}`, {
+      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -118,7 +140,6 @@ export default function EditUserPage() {
         throw new Error(errorData.message || 'Failed to update user');
       }
 
-      // Redirect to the users list
       router.push('/usuarios');
     } catch (err) {
       alert(err instanceof Error ? err.message : 'An unknown error occurred');
@@ -133,7 +154,7 @@ export default function EditUserPage() {
     }
     setLoading(true);
     try {
-      const response = await user.fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/${userId}`, {
+      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/users/${userId}`, {
         method: 'DELETE',
       });
 
@@ -142,7 +163,6 @@ export default function EditUserPage() {
         throw new Error(errorData.message || 'Failed to delete user');
       }
 
-      // Redirect to the users list
       router.push('/usuarios');
     } catch (err) {
       alert(err instanceof Error ? err.message : 'An unknown error occurred');
@@ -153,28 +173,55 @@ export default function EditUserPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
-        <div className="flex justify-between items-center">
-          <h1 className="text-2xl font-bold">Editar Usuário</h1>
+      <div className="flex flex-col w-full pb-8">
+        {/* Sub-header / Breadcrumb & Actions Bar */}
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-6">
+          <div className="flex flex-col gap-1.5">
+            <nav className="flex items-center gap-2 text-xs">
+              <span className="font-bold uppercase tracking-wider text-[#5c403c]">
+                Administração
+              </span>
+              <span className="text-[#916f6b]">•</span>
+              <button
+                type="button"
+                onClick={() => router.push('/usuarios')}
+                className="font-bold uppercase tracking-wider text-[#5c403c] hover:text-[#b70011] transition-colors"
+              >
+                Usuários & Acessos
+              </button>
+              <span className="text-[#916f6b]">•</span>
+              <span className="font-bold uppercase tracking-wider text-[#b70011]">
+                Editar Usuário
+              </span>
+            </nav>
+            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight text-[#191c1e] [font-family:'Space_Grotesk',sans-serif]">
+              Editar Usuário: {initialData.name}
+            </h1>
+            <p className="text-sm text-[#5c403c] max-w-2xl">
+              Atualize permissões de acesso, credenciais e filiais vinculadas a este colaborador.
+            </p>
+          </div>
+
           <div className="flex items-center gap-2">
-            <Button
-              href="/usuarios"
-              variant="ghost"
-              passHref
-              legacyBehavior
+            <button
+              type="button"
+              onClick={() => router.push('/usuarios')}
+              className="px-4 py-2.5 rounded-lg bg-white border border-[#e0e3e5] text-[#191c1e] hover:bg-[#f2f4f6] text-sm font-semibold transition-all shadow-sm"
             >
               Voltar para a lista
-            </Button>
-            {user.role === Role.OWNER || user.role === Role.ADMIN ? (
-              <Button
+            </button>
+            {user && (user.role === Role.OWNER || user.role === Role.ADMIN) ? (
+              <button
+                type="button"
                 onClick={handleDelete}
-                variant="destructive"
+                className="px-4 py-2.5 rounded-lg bg-[#ffdad6] text-[#93000a] hover:bg-[#ffb4ab] text-sm font-semibold transition-all shadow-sm"
               >
-                Excluir
-              </Button>
+                Excluir Usuário
+              </button>
             ) : null}
           </div>
         </div>
+
         <UserForm
           onSubmit={handleSubmit}
           initialData={initialData}

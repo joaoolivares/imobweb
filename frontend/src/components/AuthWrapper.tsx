@@ -242,18 +242,18 @@ export function AuthWrapper({
             <span className="grid size-10 place-items-center rounded-xl bg-[#b70011] text-white shadow-sm">
               <CarFront className="size-5" />
             </span>
-            <span className="text-sm font-bold uppercase tracking-wide [font-family:'Space_Grotesk',sans-serif]">Autocarro Gestão</span>
+            <span className="text-sm font-bold uppercase tracking-wide [font-family:'Space_Grotesk',sans-serif]">RevendaWebCar Gestão</span>
           </div>
           <div aria-hidden="true" className="relative mb-5 h-10 w-72 max-w-[75vw] overflow-hidden">
             <div className="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-[#cfd5dc]" />
-            <div className="autocarro-loading-car absolute bottom-1 flex w-8 items-center justify-center text-[#b70011]">
+            <div className="revendawebcar-loading-car absolute bottom-1 flex w-8 items-center justify-center text-[#b70011]">
               <CarFront className="size-7 drop-shadow-sm" />
             </div>
           </div>
           <p className="text-sm font-semibold">Preparando seu showroom</p>
           <p className="mt-1 text-xs text-[#667085]">Carregando seus dados e veículos...</p>
           <div className="mt-5 h-1 w-40 overflow-hidden rounded-full bg-[#e3e7eb]">
-            <div className="autocarro-loading-progress h-full w-1/3 rounded-full bg-[#dc2626]" />
+            <div className="revendawebcar-loading-progress h-full w-1/3 rounded-full bg-[#dc2626]" />
           </div>
         </div>
       </div>

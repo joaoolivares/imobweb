@@ -16,7 +16,7 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { List } from '@/components/ui/list';
 import { ListItem } from '@/components/ui/list-item';
-import { Search, CircleHelp, TrendingUp, ShieldCheck, FileText, Medal, Image } from 'lucide-react';
+import { Search, CircleHelp, ShieldCheck, FileText, Medal, Image as ImageIcon, X, Globe, ChartNoAxesCombined } from 'lucide-react';
 
 interface SEOSettings {
   siteTitle: string;
@@ -37,27 +37,27 @@ interface SEOSettings {
 
 export default function SettingsSeoPage() {
   const [settings, setSettings] = useState<SEOSettings>({
-    siteTitle: 'AutoCarro - Mercado de Veículos',
+    siteTitle: 'RevendaWebCar - Mercado de Veículos',
     siteDescription: 'Plataforma líder para compra e venda de veículos com qualidade garantida',
     siteKeywords: ['carros', 'veículos', 'usados', 'seminovos', 'compra', 'venda'],
-    ogTitle: 'AutoCarro - Encontre seu veículo ideal',
+    ogTitle: 'RevendaWebCar - Encontre seu veículo ideal',
     ogDescription: 'Milhares de veículos verificados com preços justos e condições especiais',
     ogImage: '',
     twitterCard: 'summary_large_image',
-    twitterSite: '@autocarro',
+    twitterSite: '@revendawebcar',
     structuredData: true,
     sitemapEnabled: true,
     robotsTxt: `User-agent: *
 Allow: /
 
-Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
+Sitemap: https://loja.revendawebcar.com.br/sitemap.xml`,
     googleAnalytics: '',
     googleSearchConsole: '',
     facebookPixel: ''
   });
 
   const [isSaving, setIsSaving] = useState(false);
-  const [previewURL, setPreviewURL] = useState('https://loja.autocarro.com.br');
+  const previewURL = 'https://loja.revendawebcar.com.br';
 
   const handleChange = (
     field: keyof SEOSettings,
@@ -75,7 +75,9 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
         }
         return { ...prev, siteKeywords: value as string[] };
       }
-      const newValue = typeof value === 'string' ? value : (value.target as HTMLInputElement | HTMLTextAreaElement).checked ?? (value.target as HTMLInputElement).value;
+      const newValue = typeof value === 'string' || typeof value === 'boolean'
+        ? value
+        : value.target.value;
       return { ...prev, [field]: newValue as SEOSettings[keyof SEOSettings] };
     });
   };
@@ -115,7 +117,7 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
       await new Promise(resolve => setTimeout(resolve, 1500));
 
       alert('Configurações de SEO salvas com sucesso!');
-    } catch (error) {
+    } catch {
       alert('Erro ao salvar configurações de SEO');
     } finally {
       setIsSaving(false);
@@ -123,19 +125,21 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
   };
 
   return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">SEO</h1>
-        <p className="text-muted-foreground mt-2">
-          Otimize sua loja para mecanismos de busca e redes sociais
-        </p>
-      </div>
+    <div className="space-y-6 py-2">
+      <header className="flex flex-col gap-2 border-b border-border/70 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <span className="text-xs font-semibold uppercase tracking-wider text-primary">Configurações gerais</span>
+          <h2 className="mt-2 text-xl font-semibold tracking-tight">SEO</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Otimize a apresentação da loja nos mecanismos de busca e redes sociais.</p>
+        </div>
+      </header>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
         {/* Basic SEO */}
-        <Card>
+        <Card className="border-border/70 bg-card shadow-sm">
           <CardHeader>
-            <CardTitle>Configurações Básicas de SEO</CardTitle>
+            <CardTitle className="flex items-center gap-2"><span className="size-2 rounded-full bg-primary" />Configurações Básicas de SEO</CardTitle>
             <CardDescription>
               Título, descrição e palavras-chave para mecanismos de busca
             </CardDescription>
@@ -145,7 +149,7 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
               <Label htmlFor="site-title">Título do Site</Label>
               <Input
                 id="site-title"
-                placeholder="Ex: AutoCarro - Mercado de Veículos"
+                placeholder="Ex: RevendaWebCar - Mercado de Veículos"
                 value={settings.siteTitle}
                 onChange={(e) => handleChange('siteTitle', e)}
                 maxLength={60}
@@ -183,7 +187,7 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
                         onClick={() => handleRemoveKeyword(index)}
                         className="ml-2 h-5 w-5"
                       >
-                        <TrendingUp className="h-3 w-3" />
+                        <X className="h-3 w-3" />
                       </Button>
                     </span>
                   ))}
@@ -228,9 +232,9 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
         </Card>
 
         {/* Social Media */}
-        <Card>
+        <Card className="border-border/70 bg-card shadow-sm">
           <CardHeader>
-            <CardTitle>Configurações de Redes Sociais</CardTitle>
+            <CardTitle className="flex items-center gap-2"><span className="size-2 rounded-full bg-secondary" />Configurações de Redes Sociais</CardTitle>
             <CardDescription>
               Open Graph e Twitter Cards para compartilhamento em redes sociais
             </CardDescription>
@@ -240,7 +244,7 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
               <Label htmlFor="og-title">Título OG</Label>
               <Input
                 id="og-title"
-                placeholder="Ex: AutoCarro - Encontre seu veículo ideal"
+                placeholder="Ex: RevendaWebCar - Encontre seu veículo ideal"
                 value={settings.ogTitle}
                 onChange={(e) => handleChange('ogTitle', e)}
               />
@@ -267,12 +271,12 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
                   onChange={(e) => handleChange('ogImage', e)}
                 />
                 <Button variant="secondary" size="icon">
-                  <Image className="h-4 w-4" />
+                  <ImageIcon className="h-4 w-4" />
                 </Button>
               </div>
               {settings.ogImage && (
                 <div className="mt-2">
-                  <img src={settings.ogImage} alt="OG Preview" className="max-w-xs h-auto border rounded" />
+                  <img src={settings.ogImage} alt="Prévia da imagem de compartilhamento" className="max-w-xs h-auto border rounded" />
                 </div>
               )}
               <p className="text-xs text-muted-foreground mt-1">
@@ -302,7 +306,7 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
               <Label htmlFor="twitter-site">Twitter Site</Label>
               <Input
                 id="twitter-site"
-                placeholder="Ex: @autocarro"
+                placeholder="Ex: @revendawebcar"
                 value={settings.twitterSite}
                 onChange={(e) => handleChange('twitterSite', e)}
               />
@@ -320,16 +324,16 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
         </Card>
 
         {/* Technical SEO */}
-        <Card>
+        <Card className="border-border/70 bg-card shadow-sm">
           <CardHeader>
-            <CardTitle>Configurações Técnicas de SEO</CardTitle>
+            <CardTitle className="flex items-center gap-2"><span className="size-2 rounded-full bg-accent" />Configurações Técnicas de SEO</CardTitle>
             <CardDescription>
               Sitemap, robots.txt, dados estruturados e integrações de analytics
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-3">
-              <Label>Dados Estruturados (Schema.org)</Label>
+              <Label className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" />Dados Estruturados (Schema.org)</Label>
               <div className="flex items-center">
                 <Switch
                   checked={settings.structuredData}
@@ -361,22 +365,22 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml`,
             </div>
 
             <div className="space-y-3">
-              <Label htmlFor="robots-txt">robots.txt</Label>
+              <Label htmlFor="robots-txt" className="flex items-center gap-2"><FileText className="size-4 text-primary" />robots.txt</Label>
               <Textarea
                 id="robots-txt"
                 placeholder="User-agent: *
 Allow: /
 
-Sitemap: https://loja.autocarro.com.br/sitemap.xml"
+Sitemap: https://loja.revendawebcar.com.br/sitemap.xml"
                 value={settings.robotsTxt}
                 onChange={(e) => handleChange('robotsTxt', e)}
                 rows={6}
-                fontFamily="monospace"
+                className="font-mono"
               />
             </div>
 
             <div className="space-y-4">
-              <h3 className="font-medium mb-3">Integrações de Analytics</h3>
+              <h3 className="flex items-center gap-2 font-medium"><ChartNoAxesCombined className="size-4 text-primary" />Integrações de Analytics</h3>
               <div className="space-y-3">
                 <Label htmlFor="google-analytics">Google Analytics ID</Label>
                 <Input
@@ -419,20 +423,22 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml"
           </CardFooter>
         </Card>
 
+        </div>
         {/* SEO Preview & Tips */}
-        <Card>
+        <Card className="h-fit border-border/70 bg-card shadow-sm lg:sticky lg:top-24 lg:col-span-4">
           <CardHeader>
-            <CardTitle>Visualização e Dicas</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Search className="size-4 text-primary" />Visualização e Dicas</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-4">
               <h3 className="font-medium mb-3">Prévia do Resultado de Busca</h3>
-              <div className="border rounded p-4 bg-white/50">
+              <div className="rounded-md border bg-background p-4">
                 <div className="text-blue-600 font-medium mb-1">
                   {settings.siteTitle}
                 </div>
-                <div className="text-green-600 text-sm mb-2">
-                  https://loja.autocarro.com.br/
+                <div className="mb-2 flex items-center gap-1.5 text-sm text-emerald-700">
+                  <Globe className="size-3.5" />
+                  {previewURL}/
                 </div>
                 <div className="text-gray-600">
                   {settings.siteDescription}
@@ -455,7 +461,7 @@ Sitemap: https://loja.autocarro.com.br/sitemap.xml"
                   <div>
                     <h4 className="font-medium">Palavras-chave locais</h4>
                     <p className="text-sm text-muted-foreground">
-                      Inclua sua cidade e região nas palavras-chave (ex: "carros usados São Paulo")
+                      Inclua sua cidade e região nas palavras-chave (ex: &quot;carros usados São Paulo&quot;)
                     </p>
                   </div>
                 </ListItem>

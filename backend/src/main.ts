@@ -33,8 +33,8 @@ async function bootstrap() {
   });
 
   const config = new DocumentBuilder()
-    .setTitle('Autocarro API')
-    .setDescription('API for Autocarro vehicle management SaaS')
+    .setTitle('RevendaWebCar API')
+    .setDescription('API da plataforma RevendaWebCar para gestão de revendas e veículos')
     .setVersion('1.0')
     .addBearerAuth()
     .build();

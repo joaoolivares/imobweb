@@ -29,7 +29,7 @@ export default function ThemePreview() {
                   onCheckedChange={(checked: boolean) => { if (checked) setTheme(t as any); }}
                   aria-label={`Switch to ${t} theme`}
                 />
-                <span className="ml-3">{t}</span>
+                <span className="ml-3">{t === 'autocarro' ? 'RevendaWebCar (Padrão)' : t}</span>
               </div>
             ))}
           </div>

@@ -13,6 +13,7 @@ import { QrCodeModule } from './modules/qrcode/qrcode.module';
 import { MarketplacesModule } from './modules/marketplaces/marketplaces.module';
 import { TenantSettingsModule } from './modules/tenant-settings/tenant-settings.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { PublicContactsModule } from './modules/public-contacts/public-contacts.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     TenantSettingsModule,
     PublicVehiclesModule,
     DashboardModule,
+    PublicContactsModule,
   ],
 })
 export class AppModule {}

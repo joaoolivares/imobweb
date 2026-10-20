@@ -139,6 +139,15 @@ describe('Dashboard metrics (e2e)', () => {
       .send({ name: 'Ana Compradora', phone: '11999990000', vehicleId, message: 'Quer simular financiamento' })
       .expect(201);
     leadId = leadResponse.body.id;
+    expect(leadResponse.body.vehicle).toMatchObject({ brand: 'Honda', model: 'Civic', price: 12500000 });
+
+    const leadList = await request(app.getHttpServer())
+      .get('/dashboard/leads')
+      .query({ limit: 100, includeClosed: true })
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    expect(leadList.body).toHaveLength(1);
+    expect(leadList.body[0].id).toBe(leadId);
 
     const withLead = await request(app.getHttpServer())
       .get('/dashboard/overview')

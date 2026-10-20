@@ -3,23 +3,26 @@
 import { useParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/lib/authContext';
+
+interface QRCodeResponse {
+  imageDataUrl: string;
+}
 
 export default function VehicleQRCodePage() {
   const { id } = useParams<{ id: string }>();
-  const [qrCode, setQrCode] = useState<any>(null);
+  const { user, fetch: authFetch } = useAuth();
+  const [qrCode, setQrCode] = useState<QRCodeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id) {
-      setError('Vehicle ID not provided');
-      setLoading(false);
-      return;
-    }
+    if (!id || !user) return;
+    let cancelled = false;
 
     const fetchQRCode = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/vehicles/${id}/qrcode`, {
+        const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/vehicles/${id}/qrcode`, {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },
         });
@@ -29,17 +32,28 @@ export default function VehicleQRCodePage() {
           throw new Error(errorData.message || 'Failed to generate QR code');
         }
 
-        const data = await response.json();
-        setQrCode(data);
-      } catch (err: any) {
-        setError(err?.message ?? 'Unknown error');
+        const data = await response.json() as QRCodeResponse;
+        if (!cancelled) {
+          setQrCode(data);
+          setError(null);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Unknown error');
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    fetchQRCode();
-  }, [id]);
+    void fetchQRCode();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, user, authFetch]);
 
   const handleDownload = () => {
     if (!qrCode?.imageDataUrl) return;
@@ -111,20 +125,20 @@ export default function VehicleQRCodePage() {
             <div className="space-y-4 text-center">
               <p className="text-lg font-medium">Scan to view vehicle details</p>
               <p className="text-muted-foreground">
-                This QR code links to the vehicle's public page
+                This QR code links to the vehicle&apos;s public page
               </p>
             </div>
 
             <div className="flex justify-center space-x-4">
               <Button
                 onClick={handleDownload}
-                variant="outline"
+                variant="secondary"
               >
                 Download QR Code
               </Button>
               <Button
                 onClick={handlePrint}
-                variant="outline"
+                variant="secondary"
               >
                 Print QR Code
               </Button>

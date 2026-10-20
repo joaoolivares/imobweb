@@ -1,0 +1,88 @@
+import { headers } from 'next/headers';
+import type { StorefrontLayout, StorefrontVehicle } from '@/components/storefront-ui';
+
+const API_BASE_URL = (process.env.STOREFRONT_API_URL || 'http://localhost:3001').replace(/\/$/, '');
+
+export interface StorefrontData {
+  store: StorefrontLayout;
+  vehicles: StorefrontVehicle[];
+}
+
+export interface StorefrontVehicleData {
+  store: StorefrontLayout;
+  vehicle: StorefrontVehicle;
+  relatedVehicles: StorefrontVehicle[];
+}
+
+async function fetchPublic<T>(path: string): Promise<{ response: Response; data: T | null }> {
+  const response = await fetch(`${API_BASE_URL}${path}`, { cache: 'no-store' });
+  if (!response.ok) return { response, data: null };
+  return { response, data: await response.json() as T };
+}
+
+export async function getStorefrontData(identifier: string): Promise<StorefrontData | null> {
+  const encodedIdentifier = encodeURIComponent(identifier);
+  const layoutResult = await fetchPublic<StorefrontLayout>(`/public/merchants/${encodedIdentifier}/layout`);
+  if (layoutResult.response.status === 404) return null;
+  if (!layoutResult.response.ok || !layoutResult.data) {
+    throw new Error('Não foi possível carregar a identidade da revenda.');
+  }
+
+  const vehiclesResult = await fetchPublic<StorefrontVehicle[]>(`/public/merchants/${encodedIdentifier}/vehicles`);
+  if (!vehiclesResult.response.ok || !vehiclesResult.data) {
+    throw new Error('Não foi possível carregar o estoque público.');
+  }
+
+  return { store: layoutResult.data, vehicles: vehiclesResult.data };
+}
+
+export async function getStorefrontVehicleData(
+  identifier: string,
+  vehicleSlug: string
+): Promise<StorefrontVehicleData | null> {
+  const encodedIdentifier = encodeURIComponent(identifier);
+  const encodedSlug = encodeURIComponent(vehicleSlug);
+  const [layoutResult, vehicleResult, inventoryResult] = await Promise.all([
+    fetchPublic<StorefrontLayout>(`/public/merchants/${encodedIdentifier}/layout`),
+    fetchPublic<StorefrontVehicle>(`/public/merchants/${encodedIdentifier}/vehicles/${encodedSlug}`),
+    fetchPublic<StorefrontVehicle[]>(`/public/merchants/${encodedIdentifier}/vehicles`),
+  ]);
+  if (layoutResult.response.status === 404) return null;
+  if (!layoutResult.response.ok || !layoutResult.data) {
+    throw new Error('Não foi possível carregar a identidade da revenda.');
+  }
+  if (vehicleResult.response.status === 404) return null;
+  if (!vehicleResult.response.ok || !vehicleResult.data) {
+    throw new Error('Não foi possível carregar os dados do veículo.');
+  }
+
+  const relatedVehicles = (inventoryResult.data ?? [])
+    .filter(vehicle => vehicle.slug !== vehicleResult.data?.slug)
+    .sort((first, second) => {
+      const firstSimilarity = Number(first.brand === vehicleResult.data?.brand)
+        + Number(first.characteristics.fuelType === vehicleResult.data?.characteristics.fuelType);
+      const secondSimilarity = Number(second.brand === vehicleResult.data?.brand)
+        + Number(second.characteristics.fuelType === vehicleResult.data?.characteristics.fuelType);
+      return secondSimilarity - firstSimilarity
+        || Math.abs(first.price - vehicleResult.data!.price) - Math.abs(second.price - vehicleResult.data!.price);
+    })
+    .slice(0, 3);
+
+  return { store: layoutResult.data, vehicle: vehicleResult.data, relatedVehicles };
+}
+
+export async function getStorefrontIdentifierFromRequest(): Promise<string | null> {
+  const requestHeaders = await headers();
+  const forwardedHost = requestHeaders.get('x-forwarded-host')?.split(',')[0].trim();
+  const rawHost = forwardedHost || requestHeaders.get('host') || '';
+  const host = rawHost.startsWith('[')
+    ? rawHost.slice(1, rawHost.indexOf(']'))
+    : rawHost.split(':')[0];
+  const normalizedHost = host.trim().toLowerCase();
+
+  if (!normalizedHost || normalizedHost === 'localhost' || normalizedHost === '127.0.0.1' || normalizedHost === '::1') {
+    return null;
+  }
+
+  return normalizedHost;
+}

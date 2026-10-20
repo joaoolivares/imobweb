@@ -11,9 +11,27 @@ type CampaignResponse = { status: string };
 type PublicationResponse = { status: string };
 type BrandingResponse = Record<string, unknown>;
 
+export interface FipeOption {
+  code: string;
+  name: string;
+}
+
+export interface FipeVehiclePrice {
+  brand: string;
+  model: string;
+  modelYear: number;
+  price: string;
+  codeFipe: string;
+  referenceMonth: string;
+  fuel: string;
+}
+
 @Injectable()
 export class BffService {
   private readonly apiBaseUrl: string;
+  private readonly fipeApiBaseUrl: string;
+  private readonly fipeApiToken?: string;
+  private readonly fipeCache = new Map<string, { expiresAt: number; data: unknown }>();
 
   constructor(
     private http: HttpService,
@@ -23,6 +41,40 @@ export class BffService {
       /\/$/,
       ''
     );
+    this.fipeApiBaseUrl = (config.get<string>('FIPE_API_BASE_URL') || 'https://fipe.parallelum.com.br/api/v2').replace(/\/$/, '');
+    this.fipeApiToken = config.get<string>('FIPE_API_TOKEN') || undefined;
+  }
+
+  getFipeCarBrands(): Promise<FipeOption[]> {
+    return this.getFipe<FipeOption[]>('/cars/brands');
+  }
+
+  getFipeCarModels(brandId: string): Promise<FipeOption[]> {
+    return this.getFipe<FipeOption[]>(`/cars/brands/${encodeURIComponent(brandId)}/models`);
+  }
+
+  getFipeCarYears(brandId: string, modelId: string): Promise<FipeOption[]> {
+    return this.getFipe<FipeOption[]>(`/cars/brands/${encodeURIComponent(brandId)}/models/${encodeURIComponent(modelId)}/years`);
+  }
+
+  getFipeCarPrice(brandId: string, modelId: string, yearId: string): Promise<FipeVehiclePrice> {
+    return this.getFipe<FipeVehiclePrice>(`/cars/brands/${encodeURIComponent(brandId)}/models/${encodeURIComponent(modelId)}/years/${encodeURIComponent(yearId)}`);
+  }
+
+  private async getFipe<T>(path: string): Promise<T> {
+    const cached = this.fipeCache.get(path);
+    if (cached && cached.expiresAt > Date.now()) return cached.data as T;
+
+    try {
+      const response = await firstValueFrom(this.http.get<T>(`${this.fipeApiBaseUrl}${path}`, {
+        timeout: 10000,
+        headers: this.fipeApiToken ? { 'X-Subscription-Token': this.fipeApiToken } : {},
+      }));
+      this.fipeCache.set(path, { data: response.data, expiresAt: Date.now() + 6 * 60 * 60 * 1000 });
+      return response.data;
+    } catch {
+      throw new BadGatewayException('A API da Tabela FIPE está indisponível no momento.');
+    }
   }
 
   async getDashboard(authorization: string): Promise<DashboardResponseDto> {

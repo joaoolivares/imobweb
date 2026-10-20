@@ -10,8 +10,10 @@ export class TenantSettingsResponseDto {
   socialLinks!: unknown;
   phone!: string | null;
   whatsapp!: string | null;
+  contactEmail!: string | null;
   address!: unknown;
   description!: string | null;
+  storefrontContent!: unknown;
   theme!: unknown;
   seo!: unknown;
 }

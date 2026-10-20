@@ -239,7 +239,7 @@ export default function CampaignBuilderPage() {
         };
       case 'FOOTER':
         return {
-          copyright: '© 2026 Autocarro. All rights reserved.',
+          copyright: '© 2026 RevendaWebCar. Todos os direitos reservados.',
           links: [
             { label: 'Home', url: '/' },
             { label: 'About', url: '/about' },

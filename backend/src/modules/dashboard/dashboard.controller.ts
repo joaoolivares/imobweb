@@ -38,8 +38,16 @@ export class DashboardController {
 
   @Get('leads')
   @Roles(Role.OWNER, Role.ADMIN, Role.MANAGER, Role.SELLER)
-  listLeads(@CurrentUser() user: AuthenticatedUser) {
-    return this.dashboardService.listRecentLeads(user.tenantId);
+  listLeads(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('limit') limit?: string,
+    @Query('includeClosed') includeClosed?: string
+  ) {
+    const parsedLimit = Number(limit);
+    const pageSize = Number.isFinite(parsedLimit) && parsedLimit > 0
+      ? Math.min(Math.floor(parsedLimit), 100)
+      : undefined;
+    return this.dashboardService.listRecentLeads(user.tenantId, pageSize, includeClosed === 'true');
   }
 
   @Post('leads')

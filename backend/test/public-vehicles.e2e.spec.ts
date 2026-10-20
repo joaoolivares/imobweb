@@ -118,8 +118,69 @@ describe('Public vehicles (e2e)', () => {
     expect(prisma.vehicles.find(vehicle => vehicle.id === availableVehicleId)?.viewCount).toBe(1);
   });
 
+  it('lists available vehicles for a merchant without exposing internal fields', async () => {
+    const prisma = app.get(PrismaService) as unknown as InMemoryPrisma;
+    const tenantSlug = prisma.tenants[0].slug;
+
+    const response = await request(app.getHttpServer())
+      .get(`/public/merchants/${tenantSlug}/vehicles`)
+      .expect(200);
+
+    expect(response.body).toHaveLength(1);
+    expect(response.body[0]).toMatchObject({
+      slug: availableSlug,
+      brand: 'Honda',
+      model: 'Civic',
+      year: 2024,
+      price: 15000000,
+    });
+    expect(response.body[0]).not.toHaveProperty('tenantId');
+    expect(response.body[0]).not.toHaveProperty('licensePlate');
+    expect(response.body[0].photos).toHaveLength(1);
+  });
+
+  it('returns vehicle detail only within its merchant storefront', async () => {
+    const prisma = app.get(PrismaService) as unknown as InMemoryPrisma;
+    const tenantSlug = prisma.tenants[0].slug;
+
+    const response = await request(app.getHttpServer())
+      .get(`/public/merchants/${tenantSlug}/vehicles/${availableSlug}`)
+      .expect(200);
+
+    expect(response.body).toMatchObject({ slug: availableSlug, brand: 'Honda', model: 'Civic' });
+    expect(response.body).not.toHaveProperty('tenantId');
+    await request(app.getHttpServer())
+      .get(`/public/merchants/${tenantSlug}/vehicles/${unavailableSlug}`)
+      .expect(404);
+  });
+
   it('does not expose unavailable vehicles or unknown slugs', async () => {
     await request(app.getHttpServer()).get(`/public/vehicles/${unavailableSlug}`).expect(404);
     await request(app.getHttpServer()).get('/public/vehicles/does-not-exist').expect(404);
+  });
+
+  it('orders the public catalog by views without exposing the view counter', async () => {
+    const prisma = app.get(PrismaService) as unknown as InMemoryPrisma;
+    const tenantId = prisma.tenants[0].id;
+    const popularVehicle = await createVehicle('AVAILABLE', 'Popular Model');
+
+    await prisma.vehicle.update({
+      where: { id_tenantId: { id: availableVehicleId, tenantId } },
+      data: { viewCount: 42 },
+    });
+    await prisma.vehicle.update({
+      where: { id_tenantId: { id: popularVehicle.id, tenantId } },
+      data: { viewCount: 7 },
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(`/public/merchants/${prisma.tenants[0].slug}/vehicles`)
+      .expect(200);
+
+    expect(response.body.map((vehicle: { slug: string }) => vehicle.slug)).toEqual([
+      availableSlug,
+      popularVehicle.slug,
+    ]);
+    expect(response.body[0]).not.toHaveProperty('viewCount');
   });
 });

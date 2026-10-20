@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type CSSProperties } from 'react';
 import { useTheme } from '@/lib/theme-provider';
+import { themes, type ThemeName } from '@/lib/themes';
 import { useAuth } from '@/lib/authContext';
 import {
   Card,
@@ -12,7 +13,7 @@ import {
   CardTitle
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Image as ImageIcon } from 'lucide-react';
+import { ArrowRight, ChevronRight, Image as ImageIcon, MessageCircle, Search, Store } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
@@ -27,7 +28,7 @@ interface BrandingSettings {
   accentColor: string;
   fontFamily: string;
   radius: string;
-  themeName: string;
+  themeName: ThemeName;
 }
 
 export default function SettingsBrandingPage() {
@@ -51,6 +52,7 @@ export default function SettingsBrandingPage() {
   const [isLoadingSettings, setIsLoadingSettings] = useState(true);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const isDirty = JSON.stringify(settings) !== JSON.stringify(savedSettings);
 
   useEffect(() => {
     if (!user) return;
@@ -61,20 +63,25 @@ export default function SettingsBrandingPage() {
         if (!response.ok) throw new Error('Não foi possível carregar as configurações da revenda.');
         const result = await response.json();
         const layoutTheme = result.theme && typeof result.theme === 'object' ? result.theme : {};
+        const themeName = typeof layoutTheme.themeName === 'string' && layoutTheme.themeName in themes
+          ? layoutTheme.themeName as ThemeName
+          : theme;
+        const preset = themes[themeName];
         const loaded: BrandingSettings = {
           displayName: result.displayName ?? '',
           logo: result.logoUrl ?? '',
           favicon: result.faviconUrl ?? '',
-          primaryColor: result.primaryColor ?? tokens.primary,
-          secondaryColor: result.secondaryColor ?? tokens.secondary,
-          accentColor: result.accentColor ?? tokens.accent,
+          primaryColor: result.primaryColor ?? preset.primary,
+          secondaryColor: result.secondaryColor ?? preset.secondary,
+          accentColor: result.accentColor ?? preset.accent,
           fontFamily: typeof layoutTheme.fontFamily === 'string' ? layoutTheme.fontFamily : 'Plus Jakarta Sans',
-          radius: typeof layoutTheme.radius === 'string' ? layoutTheme.radius : tokens.radius,
-          themeName: typeof layoutTheme.themeName === 'string' ? layoutTheme.themeName : theme,
+          radius: typeof layoutTheme.radius === 'string' ? layoutTheme.radius : preset.radius,
+          themeName,
         };
         if (!cancelled) {
           setSettings(loaded);
           setSavedSettings(loaded);
+          setPreviewTheme(loaded);
           setSettingsError(null);
         }
       } catch (cause) {
@@ -96,6 +103,23 @@ export default function SettingsBrandingPage() {
       return { ...prev, [field]: newValue as BrandingSettings[keyof BrandingSettings] };
     });
   };
+
+  const handleThemeNameChange = (value: string) => {
+    if (!(value in themes)) return;
+    const preset = themes[value as ThemeName];
+    setSettings(current => ({
+      ...current,
+      themeName: value as ThemeName,
+      primaryColor: preset.primary,
+      secondaryColor: preset.secondary,
+      accentColor: preset.accent,
+      radius: preset.radius,
+    }));
+  };
+
+  const radiusPixels = Math.round(
+    Number.parseFloat(settings.radius) * (settings.radius.trim().endsWith('rem') ? 16 : 1),
+  );
 
   const handlePreview = () => {
     setPreviewTheme(settings);
@@ -141,28 +165,40 @@ export default function SettingsBrandingPage() {
 
   const handleReset = () => {
     setSettings(savedSettings);
-    setPreviewTheme(null);
+    setPreviewTheme(savedSettings);
     setSettingsError(null);
     setSaveMessage(null);
   };
 
   return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">Branding</h1>
-        <p className="text-muted-foreground mt-2">
-          Personalize a identidade visual da sua loja
-        </p>
-      </div>
+    <div className="space-y-6 py-2">
+      <div className="space-y-6">
+        <header className="flex flex-col gap-3 border-b border-border/70 pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="font-semibold uppercase tracking-wider text-primary">Configurações gerais</span>
+              <span aria-hidden="true">·</span>
+              <span>Identidade visual da revenda</span>
+            </div>
+            <h2 className="mt-2 text-xl font-semibold tracking-tight">Branding</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Personalize logotipo, paleta cromática e componentes da vitrine pública.</p>
+          </div>
+          <span className={`self-start rounded-full px-2.5 py-1 text-[11px] font-semibold sm:self-auto ${isDirty ? 'bg-amber-100 text-amber-800' : 'bg-muted text-muted-foreground'}`}>
+            {isLoadingSettings ? 'Carregando' : isDirty ? 'Alterações pendentes' : 'Sincronizado'}
+          </span>
+        </header>
       {isLoadingSettings && <p role="status" className="mb-4 text-sm text-muted-foreground">Carregando identidade visual da revenda ativa...</p>}
       {settingsError && <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{settingsError}</p>}
       {saveMessage && <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{saveMessage}</p>}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Settings Form */}
-        <Card className="lg:col-span-2">
+        <Card className="h-fit border-border/70 bg-card shadow-sm lg:col-span-7">
           <CardHeader>
-            <CardTitle>Configurações de Branding</CardTitle>
+            <div className="flex items-center justify-between gap-4 border-b border-border/60 pb-4">
+              <CardTitle className="flex items-center gap-2"><ImageIcon className="size-5 text-primary" /> Configurações de Branding</CardTitle>
+              <span className="rounded-full bg-muted px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Tema da revenda</span>
+            </div>
           </CardHeader>
           <CardContent>
             <div className="space-y-6">
@@ -288,13 +324,15 @@ export default function SettingsBrandingPage() {
 
               {/* Typography */}
               <div className="space-y-3">
-                <Label htmlFor="font-family">Tipografia</Label>
+                <Label htmlFor="font-family">Fonte dos títulos</Label>
                 <div className="space-y-2">
                   <Select value={settings.fontFamily} onValueChange={(v) => handleChange('fontFamily', v)}>
                     <SelectTrigger>
                       <SelectValue placeholder="Selecione uma fonte" />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="Space Grotesk">Space Grotesk</SelectItem>
+                      <SelectItem value="Plus Jakarta Sans">Plus Jakarta Sans</SelectItem>
                       <SelectItem value="Inter">Inter</SelectItem>
                       <SelectItem value="Roboto">Roboto</SelectItem>
                       <SelectItem value="Open Sans">Open Sans</SelectItem>
@@ -316,7 +354,7 @@ export default function SettingsBrandingPage() {
                       min={0}
                       max={24}
                       step={1}
-                      value={parseInt(settings.radius)}
+                      value={radiusPixels}
                       onValueChange={(v) => handleChange('radius', `${v}px`)}
                     />
                   </div>
@@ -328,13 +366,13 @@ export default function SettingsBrandingPage() {
                 <Label htmlFor="theme-select">Tema Base</Label>
                 <Select
                   value={settings.themeName}
-                  onValueChange={(v) => handleChange('themeName', v)}
+                  onValueChange={handleThemeNameChange}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione um tema base" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="autocarro">Autocarro (Padrão)</SelectItem>
+                    <SelectItem value="autocarro">RevendaWebCar (Padrão)</SelectItem>
                     <SelectItem value="modern">Moderno</SelectItem>
                     <SelectItem value="premium">Premium</SelectItem>
                     <SelectItem value="sport">Esporte</SelectItem>
@@ -354,7 +392,7 @@ export default function SettingsBrandingPage() {
             <Button
               variant="secondary"
               onClick={handlePreview}
-              disabled={isSaving}
+              disabled={isSaving || isLoadingSettings}
             >
               Visualizar
             </Button>
@@ -369,11 +407,11 @@ export default function SettingsBrandingPage() {
         </Card>
 
         {/* Preview */}
-        <Card>
+        <Card className="h-fit border-border/70 bg-card shadow-sm lg:sticky lg:top-24 lg:col-span-5">
           <CardHeader>
             <CardTitle>Visualização em Tempo Real</CardTitle>
             <CardDescription>
-              Veja como suas alterações ficarão em tempo real
+              Clique em Visualizar para aplicar as alterações nesta prévia do showroom.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-6 space-y-6">
@@ -389,112 +427,91 @@ export default function SettingsBrandingPage() {
           </CardContent>
         </Card>
       </div>
+      </div>
     </div>
   );
 }
 
-// Custom theme preview component that uses settings instead of theme provider
 function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings }) {
-  useEffect(() => {
-    const style = document.createElement('style');
-    style.id = 'theme-preview-style';
-
-    const css = `
-      .merchant-theme-preview {
-        --primary: ${themeSettings.primaryColor};
-        --secondary: ${themeSettings.secondaryColor};
-        --accent: ${themeSettings.accentColor};
-        --radius: ${themeSettings.radius};
-        --font-family: ${themeSettings.fontFamily};
-      }
-
-      .merchant-theme-preview .preview-element {
-        font-family: ${themeSettings.fontFamily};
-      }
-    `;
-
-    style.textContent = css;
-    document.head.appendChild(style);
-
-    return () => {
-      document.getElementById('theme-preview-style')?.remove();
-    };
-  }, [themeSettings]);
+  const previewStyle = {
+    '--preview-primary': themeSettings.primaryColor,
+    '--preview-secondary': themeSettings.secondaryColor,
+    '--preview-accent': themeSettings.accentColor,
+    '--preview-radius': themeSettings.radius,
+    '--preview-font': themeSettings.fontFamily,
+    borderRadius: 'var(--preview-radius)',
+  } as CSSProperties;
+  const heroImage = 'https://lh3.googleusercontent.com/aida-public/AB6AXuBURdLlqVVknMNL5HP8kqgj7k3Dcp3H2zUr7_eWzmF0u3WlU7mMjW2POPrBmLeLkeLtD4QBvsXxiUVwhepPhTbxtABne-zH2W5kg8v1LYNcOshGPErGk9HtHFtQtYZxy7uagMPtONSj-rXydImkzQP7ez1-ZUBhZwTzo7x9swdMvf9M3tspoXb8np2j-N_H3YLUWP2nNi0DNXwvaSYLmtMr0Qt3HfWK17XBwQjInk1Kcv7WmiaqihX5mQ';
+  const cornerStyle = { borderRadius: 'var(--preview-radius)' };
 
   return (
-    <div className="merchant-theme-preview space-y-4">
-      <div className="bg-card rounded-lg p-4 shadow-sm border border-border/50 preview-element">
-        <div className="space-y-3">
-          {/* Header Preview */}
-          <div className="flex items-center justify-between px-4 py-3 bg-primary/10 rounded-lg">
-            <div className="flex items-center space-x-2">
-              {themeSettings.logo ? (
-                <div role="img" aria-label={`Logotipo de ${themeSettings.displayName || 'Minha Revenda'}`} className="h-8 w-20 bg-contain bg-left bg-no-repeat" style={{ backgroundImage: `url("${themeSettings.logo}")` }} />
-              ) : (
-                <div className="w-8 h-8 bg-primary rounded flex items-center justify-center text-white text-sm">
-                  A
-                </div>
-              )}
-              <h2 className="font-semibold text-primary">{themeSettings.displayName || 'Minha Revenda'}</h2>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button variant="secondary">
-                Veículos
-              </Button>
-              <Button variant="secondary">
-                Novidades
-              </Button>
-            </div>
-          </div>
+    <div className="overflow-hidden rounded-lg border border-border bg-white text-[#191c1e] shadow-sm" style={previewStyle}>
+      <header className="flex min-h-12 items-center justify-between gap-2 border-b border-[#e4e7eb] bg-white px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          {themeSettings.logo ? (
+            <span role="img" aria-label={`Logotipo de ${themeSettings.displayName || 'Minha Revenda'}`} className="size-7 shrink-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${themeSettings.logo}")` }} />
+          ) : (
+            <span className="grid size-7 shrink-0 place-items-center text-white" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}><Store className="size-4" /></span>
+          )}
+          <span className="min-w-0">
+            <span className="block truncate text-[9px] font-bold text-[#343a46]" style={{ fontFamily: 'var(--preview-font)' }}>RevendaWebCar</span>
+            <span className="block truncate text-[8px] text-[#7c8492]">{themeSettings.displayName || 'Sua revenda'}</span>
+          </span>
+        </div>
+        <nav className="hidden items-center gap-3 text-[8px] font-semibold sm:flex" style={{ color: 'var(--preview-secondary)' }} aria-label="Prévia da navegação da vitrine">
+          <span>Meu estoque</span><span>Financiamento</span><span>A loja</span>
+        </nav>
+        <span className="inline-flex shrink-0 items-center gap-1.5 border border-[#e0e3e5] bg-white px-2 py-1.5 text-[8px] font-bold" style={cornerStyle}>
+          <MessageCircle className="size-3" style={{ color: 'var(--preview-primary)' }} /> Fale com a loja
+        </span>
+      </header>
 
-          {/* Hero Section Preview */}
-          <div className="bg-primary/5 text-primary text-center py-8 rounded-lg">
-            <h1 className="text-2xl font-bold mb-3">
-              Encontre o veículo perfeito para você
-            </h1>
-            <p className="mb-4">
-              Milhares de carros com qualidade garantida
-            </p>
-            <Button variant="primary">
-              Começar Busca
-            </Button>
-          </div>
-
-          {/* Card Preview */}
-          <div className="bg-card rounded-lg border p-4">
-            <h3 className="font-medium mb-2">Honda Civic 2024</h3>
-            <p className="text-muted-foreground mb-3">
-              Sedan • 15.000 km • R$ 125.000
-            </p>
-            <div className="flex justify-between items-center">
-              <span className="px-2 py-0.5 rounded bg-secondary/20 text-secondary text-xs">
-                Disponível
-              </span>
-              <Button variant="secondary" className="mt-2">
-                Ver Detalhes
-              </Button>
-            </div>
-          </div>
-
-          {/* Button Preview */}
-          <div className="flex flex-wrap gap-3">
-            <Button variant="primary">Primário</Button>
-            <Button variant="secondary">Secundário</Button>
-            <Button variant="ghost">Outline</Button>
-            <Button variant="danger">Destrutivo</Button>
-          </div>
-
-          {/* Input Preview */}
-          <div class="mt-4">
-            <Label htmlFor="preview-input">Input de exemplo</Label>
-            <Input
-              id="preview-input"
-              placeholder="Digite algo aqui..."
-              className="preview-element"
-            />
+      <section className="relative flex min-h-48 items-center overflow-hidden px-4 py-5 text-white sm:min-h-56 sm:px-6" style={{ ...cornerStyle, backgroundImage: `linear-gradient(90deg, rgba(17,22,28,.82), rgba(17,22,28,.48) 62%, rgba(17,22,28,.18)), url("${heroImage}")`, backgroundPosition: 'center 58%', backgroundSize: 'cover' }}>
+        <div className="relative z-10 max-w-[75%]">
+          <span className="inline-flex items-center gap-1.5 text-[8px] font-extrabold uppercase tracking-wider"><Store className="size-3" />{themeSettings.displayName || 'Sua revenda'}</span>
+          <h3 className="mt-2 text-xl font-bold leading-tight sm:text-2xl" style={{ fontFamily: 'var(--preview-font)' }}>Encontre seu próximo carro.</h3>
+          <p className="mt-2 max-w-xs text-[9px] leading-relaxed text-white/80 sm:text-[10px]">Explore os veículos disponíveis e fale diretamente com a equipe.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <span className="inline-flex min-h-8 items-center gap-1.5 px-3 text-[8px] font-bold text-white" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}>Ver estoque <ArrowRight className="size-3" /></span>
+            <span className="inline-flex min-h-8 items-center gap-1.5 border border-white/60 px-3 text-[8px] font-bold text-white" style={cornerStyle}><MessageCircle className="size-3" /> WhatsApp</span>
           </div>
         </div>
+      </section>
+
+      <div className="grid grid-cols-3 gap-1.5 border-b border-[#e4e7eb] bg-white p-2 sm:grid-cols-4">
+        {['Marca', 'Modelo', 'Ano', 'Combustível'].map(filter => (
+          <span key={filter} className="flex min-h-8 items-center justify-between gap-1 border border-[#e0e3e5] bg-[#f7f9fb] px-2 text-[8px] text-[#667085]" style={cornerStyle}>{filter}<ChevronRight className="size-3 rotate-90" /></span>
+        ))}
+        <span className="col-span-3 flex min-h-8 items-center justify-center gap-1.5 text-[8px] font-bold text-white sm:col-span-1" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}><Search className="size-3" /> Buscar estoque</span>
       </div>
+
+      <section className="bg-[#f7f9fb] px-3 py-4 sm:px-4">
+        <div className="mb-3 flex items-end justify-between gap-2">
+          <div>
+            <span className="text-[7px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--preview-primary)' }}>Os mais vistos</span>
+            <h4 className="mt-1 text-sm font-bold text-[#191c1e]" style={{ fontFamily: 'var(--preview-font)' }}>Destaques do estoque</h4>
+          </div>
+          <span className="inline-flex items-center gap-1 text-[8px] font-bold" style={{ color: 'var(--preview-primary)' }}>Ver estoque <ArrowRight className="size-3" /></span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {['Honda Civic', 'Toyota Corolla'].map((vehicle, index) => (
+            <article key={vehicle} className="overflow-hidden border border-[#e0e3e5] bg-white" style={cornerStyle}>
+              <div className="relative h-20 bg-cover bg-center sm:h-24" style={{ backgroundImage: `url("${heroImage}")` }}>
+                <span className="absolute left-1.5 top-1.5 px-1.5 py-1 text-[7px] font-bold" style={{ ...cornerStyle, backgroundColor: 'var(--preview-accent)', color: 'var(--preview-primary)' }}>Disponível</span>
+                <span className="absolute right-1.5 top-1.5 bg-white/95 px-1.5 py-1 text-[7px] font-bold text-[#343a46]" style={cornerStyle}>2024</span>
+              </div>
+              <div className="p-2">
+                <span className="text-[7px] font-bold uppercase tracking-wider text-[#667085]">{index === 0 ? 'Honda' : 'Toyota'}</span>
+                <h5 className="truncate text-[10px] font-bold text-[#191c1e]" style={{ fontFamily: 'var(--preview-font)' }}>{vehicle}</h5>
+                <div className="mt-2 flex items-center justify-between border-t border-[#e8ebef] pt-1.5">
+                  <span className="text-[7px] text-[#667085]">15.000 km</span>
+                  <strong className="text-[9px]" style={{ color: 'var(--preview-primary)' }}>R$ 125.000</strong>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

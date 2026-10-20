@@ -21,7 +21,7 @@ export interface ThemeTokens {
   radius: string;
 }
 
-// Base theme (Autocarro) - currently in globals.css
+// RevendaWebCar base theme; the persisted `autocarro` key remains a compatibility identifier.
 export const autocarro: ThemeTokens = {
   background: '#f5f7fa',
   foreground: '#152238',

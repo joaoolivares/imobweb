@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Globe, Check, Shield, Server } from 'lucide-react';
@@ -28,7 +28,7 @@ interface DomainSettings {
 
 export default function SettingsDomainPage() {
   const [settings, setSettings] = useState<DomainSettings>({
-    primaryDomain: 'loja.autocarro.com.br',
+    primaryDomain: 'loja.revendawebcar.com.br',
     secondaryDomains: ['www.minhaloja.com.br'],
     sslEnabled: true,
     wwwRedirect: true,
@@ -61,7 +61,9 @@ export default function SettingsDomainPage() {
         }
         return { ...prev, secondaryDomains: value as string[] };
       }
-      const newValue = typeof value === 'string' ? value : (value.target as HTMLInputElement | HTMLTextAreaElement).checked ?? (value.target as HTMLInputElement).value;
+      const newValue = typeof value === 'string' || typeof value === 'boolean'
+        ? value
+        : value.target.value;
       return { ...prev, [field]: newValue as DomainSettings[keyof DomainSettings] };
     });
   };
@@ -109,7 +111,7 @@ export default function SettingsDomainPage() {
       await new Promise(resolve => setTimeout(resolve, 2000));
 
       alert('Configurações de domínio salvas com sucesso!\nAs alterações podem levar alguns minutos para serem aplicadas.');
-    } catch (error) {
+    } catch {
       alert('Erro ao salvar configurações de domínio');
     } finally {
       setIsSaving(false);
@@ -117,50 +119,48 @@ export default function SettingsDomainPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">Domínio</h1>
-        <p className="text-muted-foreground mt-2">
-          Configure os domínios e certificados SSL da sua loja
-        </p>
+    <div className="space-y-6 py-2">
+      <div className="flex flex-col gap-2 border-b border-border/70 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-semibold uppercase tracking-wider text-primary">Configurações gerais</span>
+            <span aria-hidden="true">·</span>
+            <span>Revenda ativa</span>
+          </div>
+          <h2 className="mt-2 text-xl font-semibold tracking-tight">Domínio</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Configure os domínios e certificados SSL da sua loja.</p>
+        </div>
+        <span className={`self-start rounded-full px-2.5 py-1 text-[11px] font-semibold sm:self-auto ${settings.sslEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-muted text-muted-foreground'}`}>
+          {settings.sslEnabled ? 'SSL ativo' : 'SSL desativado'}
+        </span>
       </div>
 
       <div className="grid gap-6">
         {/* Primary Domain */}
-        <Card>
+        <Card className="border-border/70 bg-card shadow-sm">
           <CardHeader>
-            <div className="flex justify-between items-start">
-              <div>
-                <CardTitle>Domínio Primário</CardTitle>
-                <CardDescription>
-                  O endereço principal que os clientes usarão para acessar sua loja
-                </CardDescription>
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <CardTitle className="flex items-center gap-2"><span className="size-2 rounded-full bg-primary" />Domínio Primário</CardTitle>
+                <CardDescription>O endereço principal que os clientes usarão para acessar sua loja.</CardDescription>
               </div>
-              <div className="flex items-center space-x-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => handleCheckDomain(settings.primaryDomain)}
-                >
-                  {status?.domain === settings.primaryDomain && status?.status === 'checking' ? (
-                    'Verificando...'
-                  ) : (
-                    'Verificar'
-                  )}
-                </Button>
-              </div>
+              <Button variant="secondary" onClick={() => handleCheckDomain(settings.primaryDomain)} disabled={status?.domain === settings.primaryDomain && status.status === 'checking'}>
+                {status?.domain === settings.primaryDomain && status?.status === 'checking' ? 'Verificando...' : 'Verificar'}
+              </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-3">
+          <CardContent className="space-y-5">
+            <div className="space-y-2">
               <Label htmlFor="primary-domain">Domínio</Label>
-              <div className="flex items-center space-x-3">
+              <div className="flex items-center gap-3">
                 <Input
                   id="primary-domain"
-                  placeholder="ex: loja.autocarro.com.br"
+                  placeholder="ex: loja.revendawebcar.com.br"
                   value={settings.primaryDomain}
                   onChange={(e) => handleChange('primaryDomain', e)}
+                  className="h-11 rounded-lg border-0 bg-muted/70 focus-visible:bg-card"
                 />
-                <Button variant="outline" size="icon" onClick={() => handleCheckDomain(settings.primaryDomain)}>
+                <Button variant="secondary" size="icon" aria-label="Verificar domínio" onClick={() => handleCheckDomain(settings.primaryDomain)}>
                   <Globe className="h-4 w-4" />
                 </Button>
               </div>
@@ -182,34 +182,31 @@ export default function SettingsDomainPage() {
               </div>
             )}
 
-            <div className="space-y-3">
-              <Label htmlFor="ssl-toggle">Certificado SSL</Label>
-              <div className="flex items-center">
+            <div className="grid gap-3 rounded-lg bg-muted/60 p-4 sm:grid-cols-2">
+              <div className="flex items-center justify-between gap-4 rounded-lg bg-card p-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-9 place-items-center rounded-lg bg-muted text-primary"><Shield className="size-4" /></span>
+                  <div><Label htmlFor="ssl-toggle">Certificado SSL</Label><p className="text-xs text-muted-foreground">{settings.sslEnabled ? 'SSL habilitado' : 'SSL desabilitado'}</p></div>
+                </div>
                 <Switch
                   id="ssl-toggle"
                   checked={settings.sslEnabled}
                   onCheckedChange={(checked) => handleChange('sslEnabled', checked)}
                 />
-                <span className="ml-3">
-                  {settings.sslEnabled ? 'SSL habilitado' : 'SSL desabilitado'}
-                </span>
               </div>
-            </div>
 
             {settings.sslEnabled && (
-              <div className="space-y-3">
-                <Label>Tipo de Certificado</Label>
-                <div className="space-y-2">
-                  <label className="flex items-center space-x-3">
+              <div className="flex items-center justify-between gap-4 rounded-lg bg-card p-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-9 place-items-center rounded-lg bg-muted text-secondary"><Server className="size-4" /></span>
+                  <div><Label>Tipo de certificado</Label><p className="text-xs text-muted-foreground">{settings.customSSL ? 'Personalizado' : 'Automático (Let’s Encrypt)'}</p></div>
+                </div>
+                <label className="flex items-center gap-3">
                     <Switch
                       checked={settings.customSSL}
                       onCheckedChange={(checked) => handleChange('customSSL', checked)}
                     />
-                    <span>
-                      {settings.customSSL ? 'Certificado Personalizado' : 'Certificado Automático (Let\'s Encrypt)'}
-                    </span>
                   </label>
-                </div>
               </div>
             )}
 
@@ -239,30 +236,27 @@ export default function SettingsDomainPage() {
               </div>
             )}
 
-            <div className="space-y-3">
-              <Label>Redirecionamento WWW</Label>
-              <div className="flex items-center">
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-card p-3">
+              <div className="flex items-center gap-3">
+                <span className="grid size-9 place-items-center rounded-lg bg-muted text-secondary"><Globe className="size-4" /></span>
+                <div><Label>Redirecionamento WWW</Label><p className="text-xs text-muted-foreground">Redirecionar www para domínio primário</p></div>
+              </div>
                 <Switch
                   checked={settings.wwwRedirect}
                   onCheckedChange={(checked) => handleChange('wwwRedirect', checked)}
                 />
-                <span className="ml-3">
-                  {settings.wwwRedirect ? 'Redirecionar www para domínio primário' : 'Não redirecionar www'}
-                </span>
-              </div>
             </div>
 
-            <div className="space-y-3">
-              <Label>CDN</Label>
-              <div className="flex items-center">
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-card p-3">
+              <div className="flex items-center gap-3">
+                <span className="grid size-9 place-items-center rounded-lg bg-muted text-primary"><Server className="size-4" /></span>
+                <div><Label>Rede CDN</Label><p className="text-xs text-muted-foreground">Distribuição de conteúdo da loja</p></div>
+              </div>
                 <Switch
                   checked={settings.cdnEnabled}
                   onCheckedChange={(checked) => handleChange('cdnEnabled', checked)}
                 />
-                <span className="ml-3">
-                  {settings.cdnEnabled ? 'CDN habilitado' : 'CDN desabilitado'}
-                </span>
-              </div>
+            </div>
             </div>
           </CardContent>
           <CardFooter>
@@ -379,14 +373,14 @@ export default function SettingsDomainPage() {
               <h3 className="font-medium mb-2">Domínios Preparados para:</h3>
               <div className="space-y-2">
                 <div className="flex items-center space-x-3">
-                  <Server className="h-5 w-5 text-blue-500" />
+                  <Server className="h-5 w-5 text-primary" />
                   <div>
-                    <div className="font-mono">loja.autocarro.com.br</div>
+                    <div className="font-mono">loja.revendawebcar.com.br</div>
                     <p className="text-xs text-muted-foreground">Domínio principal - Pronto para uso</p>
                   </div>
                 </div>
                 <div className="flex items-center space-x-3">
-                  <Server className="h-5 w-5 text-purple-500" />
+                  <Server className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <div className="font-mono">www.minhaloja.com.br</div>
                     <p className="text-xs text-muted-foreground">Domínio personalizado - Futuro</p>

@@ -1,7 +1,7 @@
 {
-  "name": "autocarro",
+  "name": "revendawebcar-api",
   "version": "1.0.0",
-  "description": "SaaS multi-tenant para lojas, revendas e concessionárias de veículos",
+  "description": "SaaS multi-tenant RevendaWebCar para lojas, revendas e concessionárias",
   "main": "dist/main.js",
   "scripts": {
     "build": "nest build",
@@ -28,7 +28,7 @@
     "postgresql",
     "prisma"
   ],
-  "author": "Autocarro Team",
+  "author": "RevendaWebCar Team",
   "license": "MIT",
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1128.0",
@@ -52,6 +52,7 @@
     "clsx": "^2.1.1",
     "helmet": "^8.3.0",
     "lucide-react": "^1.43.0",
+    "nodemailer": "^10.1.2",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pg": "^8.23.0",
@@ -70,6 +71,7 @@
     "@types/bcryptjs": "^2.4.6",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.5.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/passport-jwt": "^4.0.1",
     "@types/supertest": "^7.2.1",
     "@types/swagger-ui-express": "^4.1.3",

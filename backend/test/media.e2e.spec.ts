@@ -28,7 +28,7 @@ describe('S3 storage configuration', () => {
 
 describe('Local mock media storage', () => {
   it('uploads, resolves, reads, and deletes a mock object', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'autocarro-media-'));
+    const directory = await mkdtemp(join(tmpdir(), 'revendawebcar-media-'));
     const config = {
       get: (key: string) => key === 'MEDIA_MOCK_STORAGE_DIR' ? directory : key === 'PORT' ? '3001' : undefined,
     };

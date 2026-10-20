@@ -14,8 +14,23 @@ export interface MerchantLayoutBrandingDto {
   tokens: Record<string, unknown>;
 }
 
+export interface MerchantStorefrontContentDto {
+  heroTitle: string | null;
+  heroDescription: string | null;
+  inventoryTitle: string | null;
+  inventoryDescription: string | null;
+  aboutTitle: string | null;
+  aboutDescription: string | null;
+  contactTitle: string | null;
+  contactDescription: string | null;
+  vehicleContactNote: string | null;
+  financeTitle: string | null;
+  financeDisclaimer: string | null;
+}
+
 export class MerchantLayoutResponseDto {
   version!: 1;
+  storefrontTemplate!: 'showroom' | 'estoque' | 'boutique';
   idSeller!: string;
   slug!: string;
   displayName!: string;
@@ -27,6 +42,7 @@ export class MerchantLayoutResponseDto {
     phone: string | null;
     whatsapp: string | null;
     address: unknown;
+    storefrontContent: MerchantStorefrontContentDto;
   };
   seo!: unknown;
 }

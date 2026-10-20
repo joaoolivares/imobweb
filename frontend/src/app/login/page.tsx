@@ -42,9 +42,9 @@ export default function LoginPage() {
           <div className="relative z-10 p-6 sm:p-8">
             <div className="inline-flex items-center gap-2 rounded-xl bg-white/90 px-3.5 py-2.5 shadow-sm backdrop-blur-md">
               <span className="grid size-7 place-items-center rounded-lg bg-[#dc2626] text-white">
-                <span className="text-sm font-bold">A</span>
+                <span className="text-sm font-bold">R</span>
               </span>
-              <span className="font-semibold text-[#191c1e]">Autocarro</span>
+              <span className="font-semibold text-[#191c1e]">RevendaWebCar</span>
             </div>
           </div>
 
@@ -171,7 +171,7 @@ export default function LoginPage() {
               <ShieldCheck aria-hidden="true" className="size-3.5 text-[#b70011]" />
               Ambiente protegido
             </span>
-            <span>Autocarro · Gestão de veículos</span>
+            <span>RevendaWebCar · Gestão de veículos</span>
           </div>
         </div>
       </section>

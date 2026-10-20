@@ -48,4 +48,43 @@ describe('BffService', () => {
 
     await expect(service.getDashboard('Bearer token')).rejects.toBeInstanceOf(BadGatewayException);
   });
+
+  it('forwards the optional FIPE token and caches catalog responses', async () => {
+    const brands = [{ code: '1', name: 'Acme' }];
+    const get = jest.fn().mockReturnValue(of({ data: brands }));
+    const http = { get };
+    const config = {
+      get: jest.fn((key: string) => ({
+        API_BASE_URL: 'http://api.test',
+        FIPE_API_BASE_URL: 'https://fipe.test/api/v2',
+        FIPE_API_TOKEN: 'server-token',
+      })[key]),
+    } as unknown as ConfigService;
+    const service = new BffService(http as never, config);
+
+    await expect(service.getFipeCarBrands()).resolves.toEqual(brands);
+    await expect(service.getFipeCarBrands()).resolves.toEqual(brands);
+
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledWith('https://fipe.test/api/v2/cars/brands', {
+      timeout: 10000,
+      headers: { 'X-Subscription-Token': 'server-token' },
+    });
+  });
+
+  it('does not send a FIPE token when none is configured', async () => {
+    const get = jest.fn().mockReturnValue(of({ data: [] }));
+    const http = { get };
+    const config = {
+      get: jest.fn((key: string) => key === 'FIPE_API_BASE_URL' ? 'https://fipe.test/api/v2' : undefined),
+    } as unknown as ConfigService;
+    const service = new BffService(http as never, config);
+
+    await service.getFipeCarBrands();
+
+    expect(get).toHaveBeenCalledWith('https://fipe.test/api/v2/cars/brands', {
+      timeout: 10000,
+      headers: {},
+    });
+  });
 });
