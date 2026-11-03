@@ -28,4 +28,6 @@ RUN npm run build
 EXPOSE 3001
 
 # Migrations are applied separately (Render preDeployCommand: npx prisma migrate deploy).
-CMD ["node", "dist/main.js"]
+# API_BASE_URL is only set on the BFF service, so one image can serve both roles
+# even when the platform doesn't override the start command.
+CMD ["sh", "-c", "if [ -n \"$API_BASE_URL\" ]; then exec node dist/bff-main.js; else exec node dist/main.js; fi"]
