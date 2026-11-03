@@ -63,7 +63,7 @@ services:
     dockerContext: ./frontend
     healthCheckPath: /login
     envVars:
-      # Inlined at build time; redeploy after changing them.
+      # Read at container start; restart the service after changing them.
       - key: NEXT_PUBLIC_API_BASE_URL
         sync: false
       - key: NEXT_PUBLIC_BFF_BASE_URL

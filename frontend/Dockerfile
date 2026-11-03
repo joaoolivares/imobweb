@@ -18,15 +18,14 @@ CMD ["npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
 
 FROM base AS production
 
-# NEXT_PUBLIC_* values are inlined at build time.
-ARG NEXT_PUBLIC_API_BASE_URL
-ARG NEXT_PUBLIC_BFF_BASE_URL
-ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
-ENV NEXT_PUBLIC_BFF_BASE_URL=$NEXT_PUBLIC_BFF_BASE_URL
+# Built with placeholders; docker-entrypoint.sh swaps in the runtime values on start,
+# so no build args are required (Render does not forward env vars as build args).
+ENV NEXT_PUBLIC_API_BASE_URL=__NEXT_PUBLIC_API_BASE_URL__
+ENV NEXT_PUBLIC_BFF_BASE_URL=__NEXT_PUBLIC_BFF_BASE_URL__
 ENV NODE_ENV=production
 
-RUN npm run build
+RUN npm run build && sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npm run start -- --hostname 0.0.0.0 --port ${PORT:-3000}"]
+CMD ["sh", "./docker-entrypoint.sh"]

@@ -25,11 +25,11 @@ As credenciais e chaves padrÃ£o do `.env.example` sÃ£o apenas para desenvolvimen
 
 ## Storage (Supabase) e deploy no Render
 
-- Fotos de veículos usam Supabase Storage: crie um bucket (ex.: `vehicle-media`, público) e defina `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_STORAGE_BUCKET`. Sem bucket configurado em desenvolvimento, usa-se armazenamento local mock.
-- Render: o [render.yaml](./render.yaml) (Blueprint) cria o Postgres e o web service Docker (`backend/Dockerfile`, target `production`), roda `prisma migrate deploy` no pre-deploy e usa `/health`. Preencha no painel: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MARKETPLACE_CREDENTIALS_KEY`, `CORS_ORIGIN` e, se aplicável, `OPENAI_API_KEY`.
+- Fotos de veï¿½culos usam Supabase Storage: crie um bucket (ex.: `vehicle-media`, pï¿½blico) e defina `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_STORAGE_BUCKET`. Sem bucket configurado em desenvolvimento, usa-se armazenamento local mock.
+- Render: o [render.yaml](./render.yaml) (Blueprint) cria o Postgres e o web service Docker (`backend/Dockerfile`, target `production`), roda `prisma migrate deploy` no pre-deploy e usa `/health`. Preencha no painel: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MARKETPLACE_CREDENTIALS_KEY`, `CORS_ORIGIN` e, se aplicï¿½vel, `OPENAI_API_KEY`.
 
 
-### Validar as imagens de produção localmente
+### Validar as imagens de produï¿½ï¿½o localmente
 
-`docker compose -f docker-compose.prod.yml up --build` sobe Postgres, api, bff, frontend e storefront com os mesmos targets `production` usados no Render. No Render, preencha as URLs públicas: `NEXT_PUBLIC_API_BASE_URL`/`NEXT_PUBLIC_BFF_BASE_URL` (frontend, em build), `API_BASE_URL` (bff), `STOREFRONT_API_URL` (storefront) e `CORS_ORIGIN` (api/bff, com as URLs do frontend e storefront).
+`docker compose -f docker-compose.prod.yml up --build` sobe Postgres, api, bff, frontend e storefront com os mesmos targets `production` usados no Render. No Render, preencha as URLs pï¿½blicas: `NEXT_PUBLIC_API_BASE_URL`/`NEXT_PUBLIC_BFF_BASE_URL` (frontend, lidas na inicializaÃ§Ã£o), `API_BASE_URL` (bff), `STOREFRONT_API_URL` (storefront) e `CORS_ORIGIN` (api/bff, com as URLs do frontend e storefront).
 
