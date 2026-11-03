@@ -9,7 +9,7 @@ import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { VehicleCard } from '@/components/vehicles/VehicleCard';
 import { VehicleTable } from '@/components/vehicles/VehicleTable';
-import { formatPrice } from '@/lib/utils';
+import { formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
 import { VehicleStatus } from '@/modules/vehicles/vehicle-status.enum';
 import { CarFront, FilterX, Grid2X2, List, Plus, Search, SlidersHorizontal } from 'lucide-react';
 
@@ -289,11 +289,11 @@ export default function VeiculosPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="minPrice" className="text-[11px] font-semibold text-[#59637b]">Preço mín. (R$)</Label>
-              <Input id="minPrice" type="text" value={minPrice === '' ? '' : formatPrice(Number(minPrice))} onChange={(e) => { const val = e.target.value.replace(/[^\d,]/g, '').replace(',', '.'); setMinPrice(val === '' ? '' : Number(val)); setPage(1); }} placeholder="0,00" className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" />
+              <Input id="minPrice" type="text" inputMode="numeric" value={minPrice === '' ? '' : formatCurrencyInput(minPrice)} onChange={(e) => { setMinPrice(parseCurrencyInput(e.target.value) ?? ''); setPage(1); }} placeholder="R$ 0,00" className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="maxPrice" className="text-[11px] font-semibold text-[#59637b]">Preço máx. (R$)</Label>
-              <Input id="maxPrice" type="text" value={maxPrice === '' ? '' : formatPrice(Number(maxPrice))} onChange={(e) => { const val = e.target.value.replace(/[^\d,]/g, '').replace(',', '.'); setMaxPrice(val === '' ? '' : Number(val)); setPage(1); }} placeholder="0,00" className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" />
+              <Input id="maxPrice" type="text" inputMode="numeric" value={maxPrice === '' ? '' : formatCurrencyInput(maxPrice)} onChange={(e) => { setMaxPrice(parseCurrencyInput(e.target.value) ?? ''); setPage(1); }} placeholder="R$ 0,00" className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="minMileage" className="text-[11px] font-semibold text-[#59637b]">KM mín.</Label>

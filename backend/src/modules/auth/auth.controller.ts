@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { AuthenticatedUser } from '../../common/authenticated-user';
 import { AuthService } from './auth.service';
+import { CreateMerchantDto } from './dto/create-merchant.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { UserDto } from './dto/user.dto';
@@ -38,6 +39,16 @@ export class AuthController {
   @Get('merchants')
   getMerchants(@CurrentUser() user: AuthenticatedUser): Promise<MerchantMembershipDto[]> {
     return this.authService.getMerchantMemberships(user.id, user.tenantId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('merchants')
+  createMerchant(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateMerchantDto
+  ): Promise<MerchantMembershipDto> {
+    return this.authService.createMerchant(user, dto);
   }
 
   @ApiBearerAuth()

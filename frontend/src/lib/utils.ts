@@ -13,6 +13,21 @@ export function formatPrice(cents: number): string {
   }).format(value);
 }
 
+export function formatCurrencyInput(cents: number): string {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(cents / 100);
+}
+
+export function parseCurrencyInput(value: string): number | null {
+  const digits = value.replace(/\D/g, '');
+  if (!digits) return null;
+
+  const cents = Number(digits);
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
 export function parsePrice(priceStr: string): number {
   // Remove any non-digit except comma and dot
   const cleaned = priceStr.replace(/[^\d,.-]/g, '');

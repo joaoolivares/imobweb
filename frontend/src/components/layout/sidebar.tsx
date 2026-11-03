@@ -35,11 +35,13 @@ const channelItems = [
 ] as const;
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const { user, logout, merchants, switchMerchant, switchingMerchant } = useAuth();
+  const { user, logout, merchants, switchMerchant, createMerchant, switchingMerchant } = useAuth();
   const pathname = usePathname();
   const [merchantPickerOpen, setMerchantPickerOpen] = useState(false);
   const [merchantSearch, setMerchantSearch] = useState('');
   const [merchantError, setMerchantError] = useState<string | null>(null);
+  const [newMerchantName, setNewMerchantName] = useState('');
+  const [creatingMerchant, setCreatingMerchant] = useState(false);
   const canManageWorkspace = user?.role === Role.OWNER || user?.role === Role.ADMIN;
   const activeMerchant = merchants.find(merchant => merchant.idSeller === user?.tenantId);
   const filteredMerchants = merchants.filter(merchant =>
@@ -59,6 +61,27 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       onNavigate?.();
     } catch (error) {
       setMerchantError(error instanceof Error ? error.message : 'Não foi possível trocar de revenda.');
+    }
+  };
+
+  const handleMerchantCreate = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = newMerchantName.trim();
+    if (name.length < 2) {
+      setMerchantError('Informe o nome da nova revenda (mínimo 2 caracteres).');
+      return;
+    }
+    setMerchantError(null);
+    setCreatingMerchant(true);
+    try {
+      await createMerchant(name);
+      setNewMerchantName('');
+      setMerchantPickerOpen(false);
+      onNavigate?.();
+    } catch (error) {
+      setMerchantError(error instanceof Error ? error.message : 'Não foi possível criar a revenda.');
+    } finally {
+      setCreatingMerchant(false);
     }
   };
 
@@ -116,6 +139,25 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 </button>
               )) : <p className="px-3 py-4 text-center text-xs text-[#667085]">Nenhuma revenda encontrada</p>}
             </div>
+            {canManageWorkspace && (
+              <form onSubmit={(event) => void handleMerchantCreate(event)} className="flex gap-2 border-t border-[#e8ebef] p-2">
+                <input
+                  value={newMerchantName}
+                  onChange={(event) => setNewMerchantName(event.target.value)}
+                  placeholder="Nome da nova revenda"
+                  aria-label="Nome da nova revenda"
+                  maxLength={80}
+                  className="h-9 min-w-0 flex-1 rounded-lg bg-[#f1f3f5] px-2.5 text-xs text-[#191c1e] outline-none focus:ring-2 focus:ring-[#dc2626]/15"
+                />
+                <button
+                  type="submit"
+                  disabled={creatingMerchant || switchingMerchant}
+                  className="h-9 shrink-0 rounded-lg bg-[#b70011] px-3 text-xs font-semibold text-white transition hover:bg-[#93000b] disabled:opacity-60"
+                >
+                  {creatingMerchant ? 'Criando...' : '+ Nova'}
+                </button>
+              </form>
+            )}
             {merchantError && <p role="alert" className="border-t border-[#f1c7c4] bg-[#fff4f3] px-3 py-2 text-[11px] text-[#93000b]">{merchantError}</p>}
           </div>
         )}

@@ -9,6 +9,7 @@ export const AuthContext = createContext<{
   merchants: MerchantMembershipDto[];
   login: (email: string, password: string) => Promise<void>;
   switchMerchant: (idSeller: string) => Promise<void>;
+  createMerchant: (name: string) => Promise<void>;
   switchingMerchant: boolean;
   logout: () => void;
   loading: boolean;

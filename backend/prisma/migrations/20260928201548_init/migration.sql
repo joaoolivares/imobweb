@@ -1,10 +1,25 @@
 -- CreateTable
+CREATE TYPE "Role" AS ENUM ('OWNER', 'ADMIN', 'MANAGER', 'SELLER');
+CREATE TYPE "VehicleStatus" AS ENUM ('AVAILABLE', 'RESERVED', 'SOLD', 'INACTIVE');
+CREATE TYPE "FuelType" AS ENUM ('GASOLINE', 'ETHANOL', 'FLEX', 'DIESEL', 'ELECTRIC', 'HYBRID');
+CREATE TYPE "TransmissionType" AS ENUM ('MANUAL', 'AUTOMATIC', 'SEMI_AUTOMATIC', 'CVT');
+CREATE TYPE "AiSuggestionKind" AS ENUM ('IMAGE_ANALYSIS', 'DESCRIPTION');
+CREATE TYPE "AiSuggestionStatus" AS ENUM ('PENDING', 'APPROVED', 'REJECTED');
+CREATE TYPE "MediaType" AS ENUM ('FRONT', 'REAR', 'PHOTO', 'SIDE', 'INTERIOR', 'DASHBOARD', 'ENGINE', 'DOCUMENT', 'OTHER');
+CREATE TYPE "CampaignStatus" AS ENUM ('DRAFT', 'PUBLISHED', 'ARCHIVED');
+CREATE TYPE "CampaignBlockType" AS ENUM ('HERO', 'TEXT', 'VEHICLES', 'GRID', 'BANNER', 'CTA', 'CONTACT', 'MAP', 'FOOTER');
+CREATE TYPE "QrCodeTarget" AS ENUM ('VEHICLE', 'CAMPAIGN');
+CREATE TYPE "Marketplace" AS ENUM ('WEBMOTORS', 'SOCARRAO');
+CREATE TYPE "MarketplaceConnectionStatus" AS ENUM ('ACTIVE', 'INACTIVE', 'ERROR');
+CREATE TYPE "MarketplacePublicationStatus" AS ENUM ('PENDING', 'PUBLISHED', 'FAILED', 'REMOVED', 'SYNCING');
+
+-- CreateTable
 CREATE TABLE "Tenant" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "name" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL
 );
 
 -- CreateTable
@@ -13,11 +28,11 @@ CREATE TABLE "User" (
     "email" TEXT NOT NULL,
     "passwordHash" TEXT NOT NULL,
     "name" TEXT NOT NULL,
-    "role" TEXT NOT NULL DEFAULT 'SELLER',
+    "role" "Role" NOT NULL DEFAULT 'SELLER',
     "isActive" BOOLEAN NOT NULL DEFAULT true,
     "tenantId" TEXT NOT NULL,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "User_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
@@ -39,8 +54,8 @@ CREATE TABLE "TenantSettings" (
     "description" TEXT,
     "theme" JSONB,
     "seo" JSONB,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "TenantSettings_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
@@ -49,7 +64,7 @@ CREATE TABLE "Vehicle" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "tenantId" TEXT NOT NULL,
     "publicSlug" TEXT NOT NULL,
-    "status" TEXT NOT NULL DEFAULT 'AVAILABLE',
+    "status" "VehicleStatus" NOT NULL DEFAULT 'AVAILABLE',
     "brand" TEXT NOT NULL,
     "model" TEXT NOT NULL,
     "version" TEXT,
@@ -57,8 +72,8 @@ CREATE TABLE "Vehicle" (
     "modelYear" INTEGER NOT NULL,
     "mileage" INTEGER NOT NULL,
     "color" TEXT NOT NULL,
-    "fuelType" TEXT NOT NULL,
-    "transmission" TEXT NOT NULL,
+    "fuelType" "FuelType" NOT NULL,
+    "transmission" "TransmissionType" NOT NULL,
     "engine" TEXT,
     "doors" INTEGER,
     "price" INTEGER NOT NULL,
@@ -66,8 +81,8 @@ CREATE TABLE "Vehicle" (
     "licensePlate" TEXT,
     "renavam" TEXT,
     "chassis" TEXT,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "Vehicle_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
@@ -76,7 +91,7 @@ CREATE TABLE "VehicleMedia" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "tenantId" TEXT NOT NULL,
     "vehicleId" TEXT NOT NULL,
-    "type" TEXT NOT NULL,
+    "type" "MediaType" NOT NULL,
     "url" TEXT NOT NULL,
     "storageKey" TEXT NOT NULL,
     "position" INTEGER NOT NULL DEFAULT 0,
@@ -85,8 +100,8 @@ CREATE TABLE "VehicleMedia" (
     "size" INTEGER NOT NULL,
     "width" INTEGER,
     "height" INTEGER,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "VehicleMedia_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "VehicleMedia_vehicleId_fkey" FOREIGN KEY ("vehicleId") REFERENCES "Vehicle" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
@@ -96,12 +111,12 @@ CREATE TABLE "VehicleAiSuggestion" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "tenantId" TEXT NOT NULL,
     "vehicleId" TEXT NOT NULL,
-    "kind" TEXT NOT NULL,
-    "status" TEXT NOT NULL DEFAULT 'PENDING',
+    "kind" "AiSuggestionKind" NOT NULL,
+    "status" "AiSuggestionStatus" NOT NULL DEFAULT 'PENDING',
     "result" JSONB NOT NULL,
     "provider" TEXT NOT NULL,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "reviewedAt" DATETIME,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "reviewedAt" TIMESTAMP(3),
     CONSTRAINT "VehicleAiSuggestion_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "VehicleAiSuggestion_vehicleId_fkey" FOREIGN KEY ("vehicleId") REFERENCES "Vehicle" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
@@ -113,12 +128,12 @@ CREATE TABLE "Campaign" (
     "name" TEXT NOT NULL,
     "slug" TEXT NOT NULL,
     "description" TEXT,
-    "startAt" DATETIME NOT NULL,
-    "endAt" DATETIME NOT NULL,
-    "status" TEXT NOT NULL DEFAULT 'DRAFT',
+    "startAt" TIMESTAMP(3) NOT NULL,
+    "endAt" TIMESTAMP(3) NOT NULL,
+    "status" "CampaignStatus" NOT NULL DEFAULT 'DRAFT',
     "coverImage" TEXT,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "Campaign_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
@@ -137,11 +152,11 @@ CREATE TABLE "CampaignVehicle" (
 CREATE TABLE "CampaignBlock" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "campaignId" TEXT NOT NULL,
-    "type" TEXT NOT NULL,
+    "type" "CampaignBlockType" NOT NULL,
     "position" INTEGER NOT NULL DEFAULT 0,
     "config" JSONB NOT NULL,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "CampaignBlock_campaignId_fkey" FOREIGN KEY ("campaignId") REFERENCES "Campaign" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
@@ -152,10 +167,10 @@ CREATE TABLE "QrCode" (
     "vehicleId" TEXT,
     "campaignId" TEXT,
     "code" TEXT NOT NULL,
-    "targetType" TEXT NOT NULL,
+    "targetType" "QrCodeTarget" NOT NULL,
     "scans" INTEGER NOT NULL DEFAULT 0,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "QrCode_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT "QrCode_vehicleId_fkey" FOREIGN KEY ("vehicleId") REFERENCES "Vehicle" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
     CONSTRAINT "QrCode_campaignId_fkey" FOREIGN KEY ("campaignId") REFERENCES "Campaign" ("id") ON DELETE SET NULL ON UPDATE CASCADE
@@ -165,11 +180,11 @@ CREATE TABLE "QrCode" (
 CREATE TABLE "MarketplaceConnection" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "tenantId" TEXT NOT NULL,
-    "marketplace" TEXT NOT NULL,
-    "status" TEXT NOT NULL DEFAULT 'INACTIVE',
+    "marketplace" "Marketplace" NOT NULL,
+    "status" "MarketplaceConnectionStatus" NOT NULL DEFAULT 'INACTIVE',
     "credentials" TEXT NOT NULL,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "MarketplaceConnection_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
@@ -178,13 +193,13 @@ CREATE TABLE "MarketplacePublication" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "tenantId" TEXT NOT NULL,
     "vehicleId" TEXT NOT NULL,
-    "marketplace" TEXT NOT NULL,
+    "marketplace" "Marketplace" NOT NULL,
     "externalId" TEXT,
-    "status" TEXT NOT NULL DEFAULT 'PENDING',
-    "lastSyncAt" DATETIME,
+    "status" "MarketplacePublicationStatus" NOT NULL DEFAULT 'PENDING',
+    "lastSyncAt" TIMESTAMP(3),
     "errorMessage" TEXT,
-    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" DATETIME NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "MarketplacePublication_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "MarketplacePublication_vehicleId_fkey" FOREIGN KEY ("vehicleId") REFERENCES "Vehicle" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );

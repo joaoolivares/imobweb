@@ -9,7 +9,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/database/prisma.service';
 import { STORAGE_PROVIDER, StorageProvider } from '../src/modules/media/storage-provider';
-import { S3StorageProvider } from '../src/modules/media/s3-storage.provider';
+import { SupabaseStorageProvider } from '../src/modules/media/supabase-storage.provider';
 import { LocalMockStorageProvider } from '../src/modules/media/local-mock-storage.provider';
 import { InMemoryPrisma } from './helpers/in-memory-prisma';
 
@@ -18,11 +18,47 @@ const imageBuffer = Buffer.from(
   'base64'
 );
 
-describe('S3 storage configuration', () => {
-  it('reports a missing bucket as service unavailable', async () => {
-    const provider = new S3StorageProvider({ get: () => undefined } as unknown as ConfigService);
+describe('Supabase storage provider', () => {
+  const values: Record<string, string> = {
+    SUPABASE_URL: 'https://proj.supabase.co/',
+    SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    SUPABASE_STORAGE_BUCKET: 'media',
+  };
+  const makeProvider = (overrides: Record<string, string> = {}) =>
+    new SupabaseStorageProvider({ get: (key: string) => ({ ...values, ...overrides })[key] } as unknown as ConfigService);
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('reports missing configuration as service unavailable', async () => {
+    const provider = new SupabaseStorageProvider({ get: () => undefined } as unknown as ConfigService);
     await expect(provider.upload({ key: 'test.webp', body: imageBuffer, contentType: 'image/webp' }))
       .rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it('uploads with the service key and returns a public URL', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+    const result = await makeProvider().upload({ key: 'tenants/t1/a b.webp', body: imageBuffer, contentType: 'image/webp' });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://proj.supabase.co/storage/v1/object/media/tenants/t1/a%20b.webp');
+    expect((fetchMock.mock.calls[0][1] as RequestInit).headers).toMatchObject({ Authorization: 'Bearer service-key' });
+    expect(result.url).toBe('https://proj.supabase.co/storage/v1/object/public/media/tenants/t1/a%20b.webp');
+  });
+
+  it('returns signed URLs for private buckets', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ signedURL: '/object/sign/media/k.webp?token=abc' }), { status: 200 })
+    );
+    await expect(makeProvider({ SUPABASE_STORAGE_PUBLIC: 'false' }).getUrl('k.webp')).resolves.toBe(
+      'https://proj.supabase.co/storage/v1/object/sign/media/k.webp?token=abc'
+    );
+  });
+
+  it('surfaces upload failures and tolerates 404 on delete', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('boom', { status: 500 }));
+    await expect(makeProvider().upload({ key: 'k', body: imageBuffer, contentType: 'image/webp' }))
+      .rejects.toBeInstanceOf(ServiceUnavailableException);
+    fetchMock.mockResolvedValue(new Response('', { status: 404 }));
+    await expect(makeProvider().delete('k')).resolves.toBeUndefined();
   });
 });
 
@@ -146,7 +182,7 @@ describe('Vehicle media (e2e)', () => {
     expect(listResponse.body[0].position).toBe(0);
   });
 
-  it('uploads a batch of photos to S3 and preserves gallery order', async () => {
+  it('uploads a batch of photos to storage and preserves gallery order', async () => {
     const response = await request(app.getHttpServer())
       .post(`/vehicles/${vehicleId}/media/bulk`)
       .set('Authorization', `Bearer ${ownerToken}`)
@@ -168,7 +204,7 @@ describe('Vehicle media (e2e)', () => {
     expect(vehicleResponse.body.mediaUrls).toContain(response.body[0].url);
   });
 
-  it('creates a vehicle and stores multipart photos through S3', async () => {
+  it('creates a vehicle and stores multipart photos through storage', async () => {
     const response = await request(app.getHttpServer())
       .post('/vehicles')
       .set('Authorization', `Bearer ${ownerToken}`)
@@ -189,7 +225,7 @@ describe('Vehicle media (e2e)', () => {
     expect(response.body.mediaUrls[0]).toContain('https://fake-storage/tenants/');
   });
 
-  it('migrates an existing disk-backed photo to S3 when loading the gallery', async () => {
+  it('migrates an existing disk-backed photo to storage when loading the gallery', async () => {
     const prisma = app.get(PrismaService) as unknown as InMemoryPrisma;
     const vehicle = prisma.vehicles.find(item => item.id === vehicleId)!;
     const filename = `legacy-${randomUUID()}.png`;

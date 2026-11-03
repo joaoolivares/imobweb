@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
 import {
   ArrowRight,
   BadgePercent,
@@ -28,17 +29,6 @@ function parseFipeAmount(price: string): number | null {
   const normalized = price.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
   const amount = Number(normalized);
   return Number.isFinite(amount) ? amount : null;
-}
-
-function parseCurrencyInput(value: string): number | null {
-  const normalized = value.replace(/[^\d.,]/g, '');
-  if (!normalized) return null;
-  const decimalIndex = Math.max(normalized.lastIndexOf(','), normalized.lastIndexOf('.'));
-  if (decimalIndex < 0) return Math.round(Number(normalized) * 100);
-  const whole = normalized.slice(0, decimalIndex).replace(/[.,]/g, '') || '0';
-  const fraction = normalized.slice(decimalIndex + 1).replace(/[.,]/g, '');
-  const amount = Number(`${whole}.${fraction}`);
-  return Number.isFinite(amount) ? Math.round(amount * 100) : null;
 }
 
 function formatChange(value: number | null) {
@@ -74,8 +64,8 @@ interface DashboardOverviewData {
     count: number;
     previousCount: number;
     countChangePercent: number | null;
-    averageTicket: number | null;
-    averageTicketChangePercent: number | null;
+    totalAmount: number;
+    totalAmountChangePercent: number | null;
   };
   leads: { activeCount: number; requiresActionCount: number };
 }
@@ -285,7 +275,7 @@ export function DashboardOverview() {
       const amount = parseFipeAmount(result.price);
       if (amount === null) throw new Error('A FIPE retornou um preço inválido.');
       setFipePrice(result);
-      setVehicleValue(String(amount));
+      setVehicleValue(formatCurrencyInput(Math.round(amount * 100)));
     } catch (cause: unknown) {
       setFipeError(cause instanceof Error ? cause.message : 'Erro ao consultar a FIPE.');
     } finally {
@@ -342,7 +332,7 @@ export function DashboardOverview() {
     return () => { cancelled = true; };
   }, [apiUrl, authFetch, chartRange, user]);
 
-  const vehicleAmount = Number(vehicleValue) || 0;
+  const vehicleAmount = (parseCurrencyInput(vehicleValue) ?? 0) / 100;
   const downPayment = vehicleAmount * ((Number(downPaymentPercent) || 0) / 100);
   const principal = Math.max(0, vehicleAmount - downPayment);
   const monthlyRate = 0.0129;
@@ -369,7 +359,7 @@ export function DashboardOverview() {
     { label: 'Total em estoque', value: overviewLoading ? '—' : String(stock?.total ?? 0), suffix: 'veículos', detail: stock ? `${stock.available} prontos · ${stock.preparing} em preparação${stock.reserved ? ` · ${stock.reserved} reservados` : ''}` : 'Não foi possível carregar o estoque', icon: CarFront, color: 'text-[#b70011]', tone: 'bg-[#fff0ef]' },
     { label: 'Vendas do mês', value: overviewLoading ? '—' : String(sales?.count ?? 0), suffix: 'unidades', detail: formatChange(sales?.countChangePercent ?? null), icon: TrendingUp, color: 'text-emerald-700', tone: 'bg-emerald-50' },
     { label: 'Leads & propostas', value: overviewLoading ? '—' : String(leadsSummary?.activeCount ?? 0), suffix: 'ativos', detail: `${leadsSummary?.requiresActionCount ?? 0} requerem ação rápida`, icon: MessageSquareText, color: 'text-[#9b1741]', tone: 'bg-[#fff0f4]' },
-    { label: 'Ticket médio', value: sales?.averageTicket === null || sales?.averageTicket === undefined ? '—' : formatCurrency(sales.averageTicket / 100), suffix: '', detail: sales?.averageTicket === null || sales?.averageTicket === undefined ? 'Sem vendas registradas neste mês' : `${formatChange(sales.averageTicketChangePercent)} · valor vendido`, icon: CircleDollarSign, color: 'text-[#59637b]', tone: 'bg-[#f0f2f8]' },
+    { label: 'Total vendido no mês', value: formatCurrency((sales?.totalAmount ?? 0) / 100), suffix: '', detail: sales?.count ? `${formatChange(sales.totalAmountChangePercent)} · ${sales.count} ${sales.count === 1 ? 'venda' : 'vendas'} no mês` : 'Sem vendas registradas neste mês', icon: CircleDollarSign, color: 'text-[#59637b]', tone: 'bg-[#f0f2f8]' },
   ];
 
   const handleCreateLead = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -721,8 +711,10 @@ export function DashboardOverview() {
             </div>
             <label htmlFor="finance-price" className="mb-1 block text-[11px] font-semibold text-[#59637b]">Valor do veículo</label>
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#59637b]">R$</span>
-              <input id="finance-price" type="number" min="0" step="1000" value={vehicleValue} onChange={(event) => setVehicleValue(event.target.value)} className="h-10 w-full rounded-lg border border-transparent bg-[#e9edf1] pl-9 pr-3 text-sm font-semibold tabular-nums outline-none focus:border-[#dc2626]/30 focus:ring-2 focus:ring-[#dc2626]/10" />
+              <input id="finance-price" type="text" inputMode="numeric" value={vehicleValue} onChange={(event) => {
+                const cents = parseCurrencyInput(event.target.value);
+                setVehicleValue(cents === null ? '' : formatCurrencyInput(cents));
+              }} placeholder="R$ 0,00" className="h-10 w-full rounded-lg border border-transparent bg-[#e9edf1] px-3 text-sm font-semibold tabular-nums outline-none focus:border-[#dc2626]/30 focus:ring-2 focus:ring-[#dc2626]/10" />
             </div>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <div>
@@ -751,8 +743,11 @@ export function DashboardOverview() {
         <section role="dialog" aria-modal="true" aria-labelledby="sale-dialog-title" className="w-full max-w-lg rounded-xl border border-[#e0e3e5] bg-white shadow-2xl">
           <header className="flex items-center justify-between border-b border-[#e6e8ea] bg-[#f7f9fb] p-5"><div><h2 id="sale-dialog-title" className="[font-family:'Space_Grotesk',sans-serif] text-lg font-semibold text-[#191c1e]">Registrar venda</h2><p className="mt-1 text-xs text-[#667085]">A venda será registrada no mês atual e o veículo mudará para vendido.</p></div><button type="button" onClick={() => setSaleFormOpen(false)} aria-label="Fechar" className="grid size-9 place-items-center rounded-lg text-[#667085] hover:bg-[#eceef0]"><span aria-hidden="true">×</span></button></header>
           <form onSubmit={handleRegisterSale} className="space-y-4 p-5">
-            <label className="block space-y-1.5"><span className="text-xs font-semibold text-[#343a46]">Veículo vendido</span><select required disabled={saleVehiclesLoading} value={saleVehicleId} onChange={event => { const id = event.target.value; setSaleVehicleId(id); const selected = saleVehicles.find(vehicle => vehicle.id === id); setSaleAmountInput(selected ? (selected.price / 100).toFixed(2).replace('.', ',') : ''); }} className="h-11 w-full rounded-lg border border-[#e0e3e5] bg-white px-3 text-sm text-[#191c1e] outline-none focus:border-[#b70011]"> <option value="">{saleVehiclesLoading ? 'Carregando estoque...' : 'Selecione um veículo'}</option>{saleVehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} {vehicle.year} · {formatCurrency(vehicle.price / 100)}</option>)}</select></label>
-            <label className="block space-y-1.5"><span className="text-xs font-semibold text-[#343a46]">Valor final da venda (R$)</span><input required inputMode="decimal" value={saleAmountInput} onChange={event => setSaleAmountInput(event.target.value.replace(/[^\d.,]/g, ''))} placeholder="0,00" className="h-11 w-full rounded-lg border border-[#e0e3e5] px-3 text-sm tabular-nums outline-none focus:border-[#b70011] focus:ring-2 focus:ring-[#b70011]/10" /></label>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold text-[#343a46]">Veículo vendido</span><select required disabled={saleVehiclesLoading} value={saleVehicleId} onChange={event => { const id = event.target.value; setSaleVehicleId(id); const selected = saleVehicles.find(vehicle => vehicle.id === id); setSaleAmountInput(selected ? formatCurrencyInput(selected.price) : ''); }} className="h-11 w-full rounded-lg border border-[#e0e3e5] bg-white px-3 text-sm text-[#191c1e] outline-none focus:border-[#b70011]"> <option value="">{saleVehiclesLoading ? 'Carregando estoque...' : 'Selecione um veículo'}</option>{saleVehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} {vehicle.year} · {formatCurrency(vehicle.price / 100)}</option>)}</select></label>
+            <label className="block space-y-1.5"><span className="text-xs font-semibold text-[#343a46]">Valor final da venda (R$)</span><input required inputMode="numeric" value={saleAmountInput} onChange={event => {
+              const cents = parseCurrencyInput(event.target.value);
+              setSaleAmountInput(cents === null ? '' : formatCurrencyInput(cents));
+            }} placeholder="R$ 0,00" className="h-11 w-full rounded-lg border border-[#e0e3e5] px-3 text-sm tabular-nums outline-none focus:border-[#b70011] focus:ring-2 focus:ring-[#b70011]/10" /></label>
             {!saleVehiclesLoading && saleVehicles.length === 0 && <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-900">Não há veículos disponíveis para registrar uma venda.</p>}
             <footer className="flex justify-end gap-2 border-t border-[#eef0f2] pt-4"><Button type="button" variant="secondary" disabled={savingSale} onClick={() => setSaleFormOpen(false)} className="border border-[#e0e3e5] bg-white text-[#343a46]">Cancelar</Button><Button type="submit" disabled={savingSale || saleVehiclesLoading || saleVehicles.length === 0} className="gap-2 bg-[#b70011] text-white hover:bg-[#93000b]">{savingSale ? 'Salvando...' : 'Confirmar venda'}</Button></footer>
           </form>

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/authContext';
+import { formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
 import { FuelType, TransmissionType } from '@/modules/vehicles/vehicle.enums';
 import { VehicleStatus } from '@/modules/vehicles/vehicle-status.enum';
 
@@ -33,11 +34,18 @@ export interface VehicleCreateData {
   doors: number | null;
   price: number;
   description: string;
+  licensePlate: string;
+  renavam: string;
+  chassis: string;
 }
 
-export interface VehicleWorkspaceInitialData extends Omit<VehicleCreateData, 'version' | 'engine'> {
+export interface VehicleWorkspaceInitialData
+  extends Omit<VehicleCreateData, 'version' | 'engine' | 'licensePlate' | 'renavam' | 'chassis'> {
   version: string | null;
   engine: string | null;
+  licensePlate?: string | null;
+  renavam?: string | null;
+  chassis?: string | null;
 }
 
 interface SelectedPhoto {
@@ -95,17 +103,6 @@ const statusLabels: Record<VehicleStatus, string> = {
   [VehicleStatus.INACTIVE]: 'Inativo',
 };
 
-function parsePrice(value: string): number | null {
-  const normalized = value.replace(/[^\d.,]/g, '');
-  if (!normalized) return null;
-  const decimalIndex = Math.max(normalized.lastIndexOf(','), normalized.lastIndexOf('.'));
-  if (decimalIndex === -1) return Math.round(Number(normalized) * 100);
-  const whole = normalized.slice(0, decimalIndex).replace(/[.,]/g, '') || '0';
-  const fraction = normalized.slice(decimalIndex + 1).replace(/[.,]/g, '');
-  const amount = Number(`${whole}.${fraction}`);
-  return Number.isFinite(amount) ? Math.round(amount * 100) : null;
-}
-
 export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialData, isEditing = false }: VehicleCreateWorkspaceProps) {
   const { user, fetch: authFetch } = useAuth();
   const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -132,6 +129,9 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
     doors: initialData.doors,
     price: initialData.price,
     description: initialData.description ?? '',
+    licensePlate: initialData.licensePlate ?? '',
+    renavam: initialData.renavam ?? '',
+    chassis: initialData.chassis ?? '',
   } : {
     brand: '',
     model: '',
@@ -147,8 +147,11 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
     doors: null,
     price: 0,
     description: '',
+    licensePlate: '',
+    renavam: '',
+    chassis: '',
   });
-  const [priceInput, setPriceInput] = useState(() => initialData ? (initialData.price / 100).toFixed(2).replace('.', ',') : '');
+  const [priceInput, setPriceInput] = useState(() => initialData ? formatCurrencyInput(initialData.price) : '');
 
   useEffect(() => {
     if (!user) return;
@@ -247,7 +250,7 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const price = parsePrice(priceInput);
+    const price = parseCurrencyInput(priceInput);
     if (!form.brand || !form.model || price === null) {
       setError('Preencha marca, modelo e um preço válido.');
       return;
@@ -395,7 +398,10 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2"><Label htmlFor="price">Preço de Venda (R$) <span className="text-[#b70011]">*</span></Label><span className="text-[10px] font-semibold text-[#b70011]">Valor de anúncio</span></div>
-            <div className="relative"><span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-[#59637b]">R$</span><Input id="price" inputMode="decimal" value={priceInput} onChange={(event) => setPriceInput(event.target.value.replace(/[^\d.,]/g, ''))} placeholder="0,00" required className="h-12 rounded-lg border-0 bg-[#f0f2f5] pl-11 text-lg font-semibold tabular-nums focus-visible:bg-white" /></div>
+            <Input id="price" inputMode="numeric" value={priceInput} onChange={(event) => {
+              const cents = parseCurrencyInput(event.target.value);
+              setPriceInput(cents === null ? '' : formatCurrencyInput(cents));
+            }} placeholder="R$ 0,00" required className="h-12 rounded-lg border-0 bg-[#f0f2f5] text-lg font-semibold tabular-nums focus-visible:bg-white" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -413,6 +419,11 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
           </div>
 
           <div className="space-y-1.5"><Label htmlFor="engine">Motor <span className="font-normal text-[#667085]">(opcional)</span></Label><Input id="engine" value={form.engine} onChange={(event) => updateField('engine', event.target.value)} placeholder="Ex: 2.0 16V" className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" /></div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5"><Label htmlFor="licensePlate">Placa <span className="font-normal text-[#667085]">(opcional)</span></Label><Input id="licensePlate" value={form.licensePlate} onChange={(event) => updateField('licensePlate', event.target.value.toUpperCase())} maxLength={8} placeholder="ABC1D23" className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm uppercase focus-visible:bg-white" /></div>
+            <div className="space-y-1.5"><Label htmlFor="renavam">Renavam <span className="font-normal text-[#667085]">(opcional)</span></Label><Input id="renavam" inputMode="numeric" value={form.renavam} onChange={(event) => updateField('renavam', event.target.value.replace(/\D/g, ''))} maxLength={11} placeholder="00000000000" className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" /></div>
+            <div className="space-y-1.5"><Label htmlFor="chassis">Chassi <span className="font-normal text-[#667085]">(opcional)</span></Label><Input id="chassis" value={form.chassis} onChange={(event) => updateField('chassis', event.target.value.toUpperCase())} maxLength={17} placeholder="17 caracteres" className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm uppercase focus-visible:bg-white" /></div>
+          </div>
           <div className="space-y-1.5"><Label htmlFor="description">Descrição <span className="font-normal text-[#667085]">(opcional)</span></Label><textarea id="description" value={form.description} onChange={(event) => updateField('description', event.target.value)} rows={3} placeholder="Descreva os diferenciais do veículo..." className="w-full resize-y rounded-lg border-0 bg-[#f0f2f5] px-3 py-2.5 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#dc2626]/15" /></div>
 
           <div className="border-t border-[#e8ebef] pt-4">

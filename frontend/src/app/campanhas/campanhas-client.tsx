@@ -17,8 +17,6 @@ import {
   Search,
   Share2,
   Trash2,
-  TrendingUp,
-  UsersRound,
 } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
@@ -53,13 +51,6 @@ interface Campaign {
   updatedAt: string | Date;
   vehicles: CampaignVehicle[];
 }
-
-const demoPerformance = [
-  { leads: 142, sales: 9, conversion: '6,3%', costPerLead: 1820 },
-  { leads: 38, sales: 2, conversion: '5,2%', costPerLead: 2410 },
-  { leads: 98, sales: 4, conversion: '4,1%', costPerLead: 1980 },
-  { leads: 0, sales: 0, conversion: '—', costPerLead: 0 },
-];
 
 const formatDate = (value: string | Date) => new Date(value).toLocaleDateString('pt-BR');
 
@@ -141,8 +132,7 @@ export default function CampanhasClient() {
   const pageSize = 4;
   const totalPages = Math.max(1, Math.ceil(filteredCampaigns.length / pageSize));
   const visibleCampaigns = filteredCampaigns.slice((page - 1) * pageSize, page * pageSize);
-  const activeCount = groupCounts.active + groupCounts.scheduled;
-  const vehicleCount = campaigns.reduce((total, campaign) => total + (campaign.vehicles?.length ?? 0), 0);
+  const vehicleCount = new Set(campaigns.flatMap(campaign => campaign.vehicles ?? []).map(vehicle => vehicle.id)).size;
 
   const updateCampaignStatus = async (campaign: Campaign, status: CampaignStatus) => {
     setBusyCampaignId(campaign.id);
@@ -253,19 +243,19 @@ export default function CampanhasClient() {
         <section aria-label="Resumo de campanhas" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="flex min-h-28 flex-col justify-between rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
             <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-[#667085]">Campanhas ativas</span><Megaphone className="size-4 text-[#b70011]" /></div>
-            <div><p className="[font-family:'Space_Grotesk',sans-serif] text-2xl font-bold text-[#191c1e]">{activeCount} <span className="text-sm font-medium">campanhas</span></p><p className="mt-1 text-[10px] text-[#667085]">{groupCounts.draft} rascunhos aguardando</p></div>
+            <div><p className="[font-family:'Space_Grotesk',sans-serif] text-2xl font-bold text-[#191c1e]">{groupCounts.active} <span className="text-sm font-medium">campanhas</span></p><p className="mt-1 text-[10px] text-[#667085]">Em andamento</p></div>
           </div>
           <div className="flex min-h-28 flex-col justify-between rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
-            <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-[#667085]">Leads gerados</span><UsersRound className="size-4 text-[#51596f]" /></div>
-            <div><p className="[font-family:'Space_Grotesk',sans-serif] text-2xl font-bold text-[#191c1e]">348 leads</p><span className="mt-1 inline-flex rounded bg-[#f2f4f6] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#667085]">Demonstração</span></div>
+            <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-[#667085]">Campanhas agendadas</span><Clock3 className="size-4 text-[#51596f]" /></div>
+            <div><p className="[font-family:'Space_Grotesk',sans-serif] text-2xl font-bold text-[#191c1e]">{groupCounts.scheduled} <span className="text-sm font-medium">campanhas</span></p><p className="mt-1 text-[10px] text-[#667085]">Publicadas com início futuro</p></div>
+          </div>
+          <div className="flex min-h-28 flex-col justify-between rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+            <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-[#667085]">Rascunhos</span><Pencil className="size-4 text-[#51596f]" /></div>
+            <div><p className="[font-family:'Space_Grotesk',sans-serif] text-2xl font-bold text-[#191c1e]">{groupCounts.draft} <span className="text-sm font-medium">campanhas</span></p><p className="mt-1 text-[10px] text-[#667085]">Ainda não publicadas</p></div>
           </div>
           <div className="flex min-h-28 flex-col justify-between rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
             <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-[#667085]">Veículos vinculados</span><CarFront className="size-4 text-[#51596f]" /></div>
-            <div><p className="[font-family:'Space_Grotesk',sans-serif] text-2xl font-bold text-[#191c1e]">{vehicleCount} veículos</p><p className="mt-1 text-[10px] text-[#667085]">Contagem real das campanhas</p></div>
-          </div>
-          <div className="flex min-h-28 flex-col justify-between rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
-            <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-[#667085]">Retorno estimado</span><TrendingUp className="size-4 text-[#b70011]" /></div>
-            <div><p className="[font-family:'Space_Grotesk',sans-serif] text-2xl font-bold text-[#191c1e]">R$ 1,84 mi</p><span className="mt-1 inline-flex rounded bg-[#f2f4f6] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#667085]">Demonstração</span></div>
+            <div><p className="[font-family:'Space_Grotesk',sans-serif] text-2xl font-bold text-[#191c1e]">{vehicleCount} veículos</p><p className="mt-1 text-[10px] text-[#667085]">Veículos únicos nas campanhas</p></div>
           </div>
         </section>
 
@@ -290,9 +280,10 @@ export default function CampanhasClient() {
           </section>
         ) : (
           <div className="flex flex-col gap-3">
-            {visibleCampaigns.map((campaign, index) => {
+            {visibleCampaigns.map(campaign => {
               const group = getCampaignGroup(campaign);
-              const metrics = demoPerformance[index % demoPerformance.length];
+              const campaignVehicles = campaign.vehicles ?? [];
+              const campaignValue = campaignVehicles.reduce((total, vehicle) => total + vehicle.price, 0);
               const isBusy = busyCampaignId === campaign.id;
               const nextStatus: CampaignStatus | null = group === 'archived'
                 ? null
@@ -329,12 +320,10 @@ export default function CampanhasClient() {
                     </div>
 
                     <div className="rounded-lg bg-[#f7f9fb] p-3">
-                      <div className="mb-2 flex items-center justify-between"><span className="text-[9px] font-bold uppercase tracking-wide text-[#667085]">Indicadores de campanha</span><span className="rounded bg-white px-1.5 py-0.5 text-[8px] font-bold uppercase text-[#667085]">Demonstração</span></div>
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <div><span className="block text-[9px] uppercase text-[#667085]">Leads totais</span><span className="text-sm font-bold text-[#191c1e]">{metrics.leads}</span></div>
-                        <div><span className="block text-[9px] uppercase text-[#667085]">Vendas</span><span className="text-sm font-bold text-[#b70011]">{metrics.sales}</span></div>
-                        <div><span className="block text-[9px] uppercase text-[#667085]">Conversão</span><span className="text-sm font-bold text-[#191c1e]">{metrics.conversion}</span></div>
-                        <div><span className="block text-[9px] uppercase text-[#667085]">Custo / lead</span><span className="text-sm font-bold text-[#51596f]">{metrics.costPerLead ? formatPrice(metrics.costPerLead) : '—'}</span></div>
+                      <div className="mb-2"><span className="text-[9px] font-bold uppercase tracking-wide text-[#667085]">Estoque vinculado</span></div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div><span className="block text-[9px] uppercase text-[#667085]">Veículos</span><span className="text-sm font-bold text-[#191c1e]">{campaignVehicles.length}</span></div>
+                        <div><span className="block text-[9px] uppercase text-[#667085]">Valor anunciado</span><span className="text-sm font-bold text-[#51596f]">{campaignVehicles.length ? formatPrice(campaignValue) : '—'}</span></div>
                       </div>
                     </div>
                   </div>

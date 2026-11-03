@@ -111,7 +111,7 @@ describe('Dashboard metrics (e2e)', () => {
     expect(initial.body.stock).toEqual({ total: 2, available: 1, preparing: 1, reserved: 0 });
     expect(initial.body.campaigns.activeCount).toBe(1);
     expect(initial.body.sales.count).toBe(0);
-    expect(initial.body.sales.averageTicket).toBeNull();
+    expect(initial.body.sales.totalAmount).toBe(0);
     expect(initial.body.leads).toEqual({ activeCount: 0, requiresActionCount: 0 });
 
     const fallbackFeatures = await request(app.getHttpServer())
@@ -174,7 +174,7 @@ describe('Dashboard metrics (e2e)', () => {
       .expect(200);
     expect(finalOverview.body.stock).toEqual({ total: 1, available: 0, preparing: 1, reserved: 0 });
     expect(finalOverview.body.sales.count).toBe(1);
-    expect(finalOverview.body.sales.averageTicket).toBe(11800000);
+    expect(finalOverview.body.sales.totalAmount).toBe(11800000);
     expect(finalOverview.body.leads).toEqual({ activeCount: 1, requiresActionCount: 0 });
 
     const salesHistory = await request(app.getHttpServer())

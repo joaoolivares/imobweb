@@ -4,6 +4,7 @@ import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma.service';
 import { AuthenticatedUser } from '../../common/authenticated-user';
 import { Role } from '../users/roles.enum';
+import { CreateMerchantDto } from './dto/create-merchant.dto';
 import { LoginDto } from './dto/login.dto';
 import { MerchantMembershipDto } from './dto/merchant-membership.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -98,6 +99,25 @@ export class AuthService {
       isActive: membership.isActive,
       isCurrent: membership.tenantId === currentTenantId,
     }));
+  }
+
+  async createMerchant(user: AuthenticatedUser, dto: CreateMerchantDto): Promise<MerchantMembershipDto> {
+    const name = dto.name.trim();
+    const tenant = await this.prisma.tenant.create({
+      data: { name, slug: this.buildTenantSlug(name) },
+    });
+    const membership = await this.prisma.tenantMembership.create({
+      data: { userId: user.id, tenantId: tenant.id, role: 'OWNER', isActive: true },
+    });
+
+    return {
+      idSeller: tenant.id,
+      name: tenant.name,
+      slug: tenant.slug,
+      role: membership.role as Role,
+      isActive: membership.isActive,
+      isCurrent: false,
+    };
   }
 
   async switchMerchant(user: AuthenticatedUser, dto: SwitchMerchantDto): Promise<{ access_token: string }> {

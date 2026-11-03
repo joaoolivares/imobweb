@@ -83,8 +83,8 @@ export class DashboardOverview {
     count: number;
     previousCount: number;
     countChangePercent: number | null;
-    averageTicket: number | null;
-    averageTicketChangePercent: number | null;
+    totalAmount: number;
+    totalAmountChangePercent: number | null;
   };
   leads!: { activeCount: number; requiresActionCount: number };
 }
@@ -125,12 +125,8 @@ export class DashboardService {
       this.prisma.lead.count({ where: { tenantId, status: { notIn: CLOSED_LEAD_STATUSES }, needsAction: true } }),
     ]);
 
-    const currentAverage = currentSales.length
-      ? currentSales.reduce((sum, sale) => sum + sale.amount, 0) / currentSales.length
-      : null;
-    const previousAverage = previousSales.length
-      ? previousSales.reduce((sum, sale) => sum + sale.amount, 0) / previousSales.length
-      : null;
+    const currentTotal = currentSales.reduce((sum, sale) => sum + sale.amount, 0);
+    const previousTotal = previousSales.reduce((sum, sale) => sum + sale.amount, 0);
 
     return {
       stock: { total: available + preparing + reserved, available, preparing, reserved },
@@ -139,10 +135,8 @@ export class DashboardService {
         count: currentSales.length,
         previousCount: previousSales.length,
         countChangePercent: percentChange(currentSales.length, previousSales.length),
-        averageTicket: currentAverage === null ? null : Math.round(currentAverage),
-        averageTicketChangePercent: currentAverage === null || previousAverage === null
-          ? null
-          : percentChange(currentAverage, previousAverage),
+        totalAmount: currentTotal,
+        totalAmountChangePercent: percentChange(currentTotal, previousTotal),
       },
       leads: { activeCount: activeLeadCount, requiresActionCount: actionLeadCount },
     };

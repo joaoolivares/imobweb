@@ -12,7 +12,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
 
-  if (!configService.get<string>('S3_BUCKET') && configService.get<string>('NODE_ENV') !== 'production') {
+  if (!configService.get<string>('SUPABASE_STORAGE_BUCKET') && configService.get<string>('NODE_ENV') !== 'production') {
     app.useStaticAssets(join(process.cwd(), 'uploads', 'mock-s3'), { prefix: '/uploads/mock-s3/' });
   }
 
@@ -42,7 +42,7 @@ async function bootstrap() {
   SwaggerModule.setup('api', app, document);
 
   const port = process.env.PORT || 3000;
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
   console.log(`Application is running on: ${await app.getUrl()}`);
 }
 

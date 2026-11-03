@@ -216,6 +216,21 @@ export function AuthWrapper({
     }
   }, [fetchFn, router]);
 
+  const createMerchant = useCallback(async (name: string) => {
+    const response = await fetchFn(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/merchants`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    if (!response.ok) {
+      const errorResponse = await response.json().catch(() => ({}));
+      const message = Array.isArray(errorResponse.message) ? errorResponse.message.join('; ') : errorResponse.message;
+      throw new Error(message || 'Não foi possível criar a revenda.');
+    }
+    const created = await response.json() as MerchantMembershipDto;
+    await switchMerchant(created.idSeller);
+  }, [fetchFn, switchMerchant]);
+
   // Auth check and redirect
   useEffect(() => {
     if (loading) return;
@@ -267,6 +282,7 @@ export function AuthWrapper({
     login,
     logout,
     switchMerchant,
+    createMerchant,
     switchingMerchant,
     loading,
     error,

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
 import { VehicleStatus } from '@/modules/vehicles/vehicle-status.enum';
 import { FuelType } from '@/modules/vehicles/vehicle.enums';
 import { TransmissionType } from '@/modules/vehicles/vehicle.enums';
@@ -45,23 +46,7 @@ const vehicleColorSwatches: Record<string, string> = {
 };
 
 function formatPriceInput(cents: number): string {
-  return (cents / 100).toFixed(2).replace('.', ',');
-}
-
-function parsePriceInput(value: string): number | null {
-  const normalized = value.replace(/[^\d.,]/g, '');
-  if (!normalized) return null;
-
-  const decimalIndex = Math.max(normalized.lastIndexOf(','), normalized.lastIndexOf('.'));
-  if (decimalIndex === -1) {
-    const amount = Number(normalized);
-    return Number.isFinite(amount) ? Math.round(amount * 100) : null;
-  }
-
-  const whole = normalized.slice(0, decimalIndex).replace(/[.,]/g, '') || '0';
-  const fraction = normalized.slice(decimalIndex + 1).replace(/[.,]/g, '');
-  const amount = Number(`${whole}.${fraction}`);
-  return Number.isFinite(amount) ? Math.round(amount * 100) : null;
+  return formatCurrencyInput(cents);
 }
 
 interface VehicleFormProps {
@@ -295,7 +280,7 @@ export function VehicleForm({
       setError('Selecione a marca e o modelo do veículo.');
       return false;
     }
-    if (parsePriceInput(priceInput) === null) {
+    if (parseCurrencyInput(priceInput) === null) {
       setError('Informe um preço válido para o veículo.');
       return false;
     }
@@ -320,7 +305,7 @@ export function VehicleForm({
 
   const validateStep = (stepNumber: number) => {
     if (stepNumber === 1) {
-      return Boolean(formData.brand && formData.model && parsePriceInput(priceInput) !== null);
+      return Boolean(formData.brand && formData.model && parseCurrencyInput(priceInput) !== null);
     }
     if (stepNumber === 2) {
       return Boolean(
@@ -461,7 +446,7 @@ export function VehicleForm({
       // Prepare data for API (include uploaded media URLs? we rely on backend relation)
       const vehicleData = {
         ...formData,
-        price: parsePriceInput(priceInput) ?? 0,
+        price: parseCurrencyInput(priceInput) ?? 0,
         // photos handled via separate endpoint; we don't send in main payload
       };
       await onSubmit(vehicleData, selectedFiles.map(({ file }) => file));
@@ -604,15 +589,17 @@ export function VehicleForm({
             <div className="space-y-2">
               <Label htmlFor="price">Preço (R$)</Label>
               <div className="flex items-center space-x-2">
-                <span className="text-xs text-muted-foreground">R$ </span>
                 <Input
                   id="price"
                   name="price"
                   type="text"
-                  inputMode="decimal"
+                  inputMode="numeric"
                   value={priceInput}
-                  onChange={(e) => setPriceInput(e.target.value.replace(/[^\d.,]/g, ''))}
-                  placeholder="0,00"
+                  onChange={(e) => {
+                    const cents = parseCurrencyInput(e.target.value);
+                    setPriceInput(cents === null ? '' : formatPriceInput(cents));
+                  }}
+                  placeholder="R$ 0,00"
                   required
                 />
               </div>

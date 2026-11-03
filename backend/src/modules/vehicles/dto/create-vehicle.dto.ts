@@ -1,8 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsEnum, IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
 import { FuelType, TransmissionType } from '../vehicle.enums';
 import { VehicleStatus } from '../vehicle-status.enum';
+
+// Campos vazios viram null para não violar as restrições @unique do banco.
+const normalizeIdentifier = (uppercase: boolean) => ({ value }: { value: unknown }) => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return uppercase ? trimmed.toUpperCase().replace(/[\s-]/g, '') : trimmed.replace(/\s/g, '');
+};
 
 export class CreateVehicleDto {
   @ApiPropertyOptional({ enum: VehicleStatus, default: VehicleStatus.AVAILABLE })
@@ -79,18 +87,24 @@ export class CreateVehicleDto {
   @IsOptional()
   description?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: 'ABC1D23', description: 'Placa (padrão antigo ou Mercosul)' })
+  @Transform(normalizeIdentifier(true))
   @IsString()
+  @Matches(/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/, { message: 'Placa inválida. Use o formato ABC1234 ou ABC1D23.' })
   @IsOptional()
-  licensePlate?: string;
+  licensePlate?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: '12345678901', description: 'Renavam (9 a 11 dígitos)' })
+  @Transform(normalizeIdentifier(false))
   @IsString()
+  @Matches(/^[0-9]{9,11}$/, { message: 'Renavam inválido. Informe de 9 a 11 dígitos.' })
   @IsOptional()
-  renavam?: string;
+  renavam?: string | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ example: '9BWZZZ377VT004251', description: 'Chassi (17 caracteres)' })
+  @Transform(normalizeIdentifier(true))
   @IsString()
+  @Matches(/^[A-HJ-NPR-Z0-9]{17}$/, { message: 'Chassi inválido. Informe 17 caracteres (sem I, O ou Q).' })
   @IsOptional()
-  chassis?: string;
+  chassis?: string | null;
 }
