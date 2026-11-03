@@ -163,7 +163,7 @@ export default function VehicleDetailPage() {
     ? url
     : `${process.env.NEXT_PUBLIC_API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`);
   const activePhoto = photoUrls[activePhotoIndex];
-  const canManageVehicle = user && [Role.OWNER, Role.ADMIN, Role.MANAGER].includes(user.role);
+  const canManageVehicle = user && [Role.OWNER, Role.ADMIN, Role.MANAGER].includes(user.role as Role);
   const mockMarketPrice = Math.round(vehicle.price / 1.035);
   const mockMarketPremium = vehicle.price > 0
     ? (((vehicle.price - mockMarketPrice) / mockMarketPrice) * 100).toFixed(1)

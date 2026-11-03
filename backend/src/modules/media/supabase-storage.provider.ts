@@ -12,7 +12,8 @@ export class SupabaseStorageProvider implements StorageProvider {
 
   constructor(config: ConfigService) {
     this.baseUrl = (config.get<string>('SUPABASE_URL') || '').replace(/\/$/, '');
-    this.serviceKey = config.get<string>('SUPABASE_SERVICE_ROLE_KEY') || '';
+    this.serviceKey =
+      config.get<string>('SUPABASE_SECRET_KEY') || config.get<string>('SUPABASE_SERVICE_ROLE_KEY') || '';
     this.bucket = config.get<string>('SUPABASE_STORAGE_BUCKET') || '';
     this.publicBucket = config.get<string>('SUPABASE_STORAGE_PUBLIC') !== 'false';
     this.signedUrlExpiresIn = Number(config.get<string>('SUPABASE_SIGNED_URL_EXPIRES_IN') || 3600);
@@ -65,6 +66,8 @@ export class SupabaseStorageProvider implements StorageProvider {
   }
 
   private authHeaders(): Record<string, string> {
+    // New sb_secret_* keys are not JWTs, so they must only be sent in the apikey header.
+    if (this.serviceKey.startsWith('sb_')) return { apikey: this.serviceKey };
     return { Authorization: `Bearer ${this.serviceKey}`, apikey: this.serviceKey };
   }
 
@@ -79,7 +82,7 @@ export class SupabaseStorageProvider implements StorageProvider {
   private ensureConfigured(): void {
     if (!this.baseUrl || !this.serviceKey || !this.bucket) {
       throw new ServiceUnavailableException(
-        'Vehicle image storage is not configured: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and SUPABASE_STORAGE_BUCKET are required'
+        "Unable to configure storage: SUPABASE_URL, SUPABASE_SECRET_KEY and SUPABASE_STORAGE_BUCKET are required"
       );
     }
   }

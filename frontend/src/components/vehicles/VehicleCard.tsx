@@ -35,13 +35,14 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
     SOLD: 'Vendido',
     INACTIVE: 'Inativo',
   };
-  const statusBadge = {
+  const statusBadgeClasses: Record<string, string> = {
     AVAILABLE: 'bg-green-100 text-green-800',
     PREPARING: 'bg-blue-100 text-blue-800',
     RESERVED: 'bg-yellow-100 text-yellow-800',
     SOLD: 'bg-gray-100 text-gray-800',
     INACTIVE: 'bg-red-100 text-red-800',
-  }[vehicle.status as keyof typeof statusBadge] || 'bg-gray-100 text-gray-800';
+  };
+  const statusBadge = statusBadgeClasses[vehicle.status] || 'bg-gray-100 text-gray-800';
 
   return (
     <Link href={`/veiculos/${vehicle.id}`} className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#e0e3e5] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05)] transition hover:-translate-y-0.5 hover:shadow-md">

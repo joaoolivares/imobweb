@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useMemo, useState } from 'react';
 import { useAuth } from '@/lib/authContext';
@@ -583,7 +583,7 @@ export function UserForm({ onSubmit, initialData, isEditing = false }: UserFormP
                   {merchants.length > 0 ? (
                     merchants.map(m => (
                       <option key={m.idSeller} value={m.idSeller}>
-                        {m.fantasyName} {m.idSeller === user?.tenantId ? '(Loja Ativa)' : ''}
+                        {m.name} {m.idSeller === user?.tenantId ? '(Loja Ativa)' : ''}
                       </option>
                     ))
                   ) : (

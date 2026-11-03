@@ -38,7 +38,7 @@ export default function UsersPage() {
   const [membershipError, setMembershipError] = useState<string | null>(null);
 
   const activeMerchant = merchants.find(m => m.idSeller === user?.tenantId);
-  const activeBranchName = activeMerchant?.fantasyName || 'Concessionária Matriz';
+  const activeBranchName = activeMerchant?.name || 'Concessionária Matriz';
   const canManage = user?.role === Role.OWNER || user?.role === Role.ADMIN;
 
   useEffect(() => {

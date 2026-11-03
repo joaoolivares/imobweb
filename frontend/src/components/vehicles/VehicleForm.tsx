@@ -127,7 +127,7 @@ export function VehicleForm({
   const [selectedFiles, setSelectedFiles] = useState<SelectedVehiclePhoto[]>([]);
   const [existingMedia, setExistingMedia] = useState<VehicleMediaItem[]>([]);
   const [uploadedMedia, setUploadedMedia] = useState<VehicleMediaItem[]>([]);
-  const [aiSuggestions, setAiSuggestions] = useState<any>(null);
+  const [aiSuggestions, setAiSuggestions] = useState<Record<string, { value: any; confidence: number }> | null>(null);
   const [uploading, setUploading] = useState<boolean>(false);
   const [analyzing, setAnalyzing] = useState<boolean>(false);
   const [applying, setApplying] = useState<boolean>(false);
@@ -210,21 +210,16 @@ export function VehicleForm({
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
-    const { name, value, type, files } = e.target;
-    if (type === 'file') {
-      // handled separately
-      if (files) {
-        setSelectedFiles(Array.from(files));
-      }
-    } else {
+    const { name, value, type } = e.target;
+    {
       if (name === 'brand') {
         setModels([]);
-        setFormData((prev) => ({ ...prev, brand: value, model: '' }));
+        setFormData((prev: any) => ({ ...prev, brand: value, model: '' }));
         return;
       }
       const isNumericField = type === 'number' || name === 'doors';
       const fieldValue = isNumericField && value !== '' ? Number(value) : value;
-      setFormData((prev) => ({ ...prev, [name]: fieldValue }));
+      setFormData((prev: any) => ({ ...prev, [name]: fieldValue }));
     }
   };
 
@@ -396,10 +391,10 @@ export function VehicleForm({
 
   // Apply a single suggestion
   const handleApplySuggestion = (field: string, value: any) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    setFormData((prev: any) => ({ ...prev, [field]: value }));
     if (field === 'price') setPriceInput(formatPriceInput(Number(value)));
     // Remove from suggestions to avoid reapplying
-    setAiSuggestions(prev => {
+    setAiSuggestions((prev: Record<string, { value: any; confidence: number }> | null) => {
       if (!prev) return null;
       const { [field]: omitted, ...rest } = prev;
       return Object.keys(rest).length ? rest : null;
@@ -415,7 +410,7 @@ export function VehicleForm({
       for (const [field, { value }] of Object.entries(aiSuggestions)) {
         updates[field] = value;
       }
-      setFormData(prev => ({ ...prev, ...updates }));
+      setFormData((prev: any) => ({ ...prev, ...updates }));
       if (updates.price !== undefined) setPriceInput(formatPriceInput(Number(updates.price)));
       setAiSuggestions(null);
     } finally {

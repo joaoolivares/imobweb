@@ -177,7 +177,7 @@ export default function PublicCampaignPage() {
           <div className="mb-8">
             <h2 className="text-xl font-bold mb-4">Grid Section</h2>
             <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${block.config.columns || 2}, 1fr)` }}>
-              {block.config.items.map((item: any, index) => (
+              {block.config.items.map((item: any, index: number) => (
                 <div key={index} className="p-4 border rounded bg-gray-50">
                   {item.content}
                 </div>

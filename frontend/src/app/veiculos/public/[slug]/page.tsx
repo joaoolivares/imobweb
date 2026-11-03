@@ -104,14 +104,14 @@ export default function PublicVehiclePage() {
         >
           Tenho interesse
         </Button>
-        <Button
-          variant="outline"
+        <a
           href={whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
+          className="inline-flex min-h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-semibold hover:bg-muted"
         >
           WhatsApp
-        </Button>
+        </a>
       </div>
     </div>
   );

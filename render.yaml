@@ -25,6 +25,7 @@ services:
         value: 15m
       - key: MARKETPLACE_CREDENTIALS_KEY
         sync: false
+      # Comma-separated public URLs of the frontend and storefront.
       - key: CORS_ORIGIN
         sync: false
       - key: AI_PROVIDER
@@ -32,10 +33,52 @@ services:
       - key: OPENAI_API_KEY
         sync: false
       - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_SERVICE_ROLE_KEY
+        value: https://ogcrurncdcwyulcifulo.supabase.co
+      - key: SUPABASE_SECRET_KEY
         sync: false
       - key: SUPABASE_STORAGE_BUCKET
         value: vehicle-media
       - key: SUPABASE_STORAGE_PUBLIC
         value: "true"
+
+  - type: web
+    name: autocarro-bff
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerTarget: production
+    dockerCommand: node dist/bff-main.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Public URL of autocarro-api, e.g. https://autocarro-api.onrender.com
+      - key: API_BASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+
+  - type: web
+    name: autocarro-frontend
+    runtime: docker
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    dockerTarget: production
+    healthCheckPath: /login
+    envVars:
+      # Inlined at build time; redeploy after changing them.
+      - key: NEXT_PUBLIC_API_BASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_BFF_BASE_URL
+        sync: false
+
+  - type: web
+    name: autocarro-storefront
+    runtime: docker
+    rootDir: storefront
+    dockerfilePath: ./Dockerfile
+    dockerTarget: production
+    healthCheckPath: /
+    envVars:
+      - key: STOREFRONT_API_URL
+        sync: false

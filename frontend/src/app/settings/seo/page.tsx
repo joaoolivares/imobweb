@@ -77,7 +77,7 @@ Sitemap: https://loja.revendawebcar.com.br/sitemap.xml`,
       }
       const newValue = typeof value === 'string' || typeof value === 'boolean'
         ? value
-        : value.target.value;
+        : (value as React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>).target.value;
       return { ...prev, [field]: newValue as SEOSettings[keyof SEOSettings] };
     });
   };

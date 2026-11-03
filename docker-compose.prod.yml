@@ -1,0 +1,70 @@
+# Production-like stack for validating the Render images locally:
+#   docker compose -f docker-compose.prod.yml up --build
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: autocarro
+      POSTGRES_PASSWORD: autocarro123
+      POSTGRES_DB: autocarro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autocarro -d autocarro"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: ./backend
+      target: production
+    command: ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 10000
+      DATABASE_URL: postgresql://autocarro:autocarro123@postgres:5432/autocarro?schema=public
+      JWT_SECRET: local-production-test-secret
+      CORS_ORIGIN: http://localhost:3000,http://localhost:3003
+      MARKETPLACE_CREDENTIALS_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-}
+    ports:
+      - "3001:10000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bff:
+    build:
+      context: ./backend
+      target: production
+    command: ["node", "dist/bff-main.js"]
+    environment:
+      NODE_ENV: production
+      PORT: 10000
+      API_BASE_URL: http://api:10000
+      CORS_ORIGIN: http://localhost:3000
+    ports:
+      - "3002:10000"
+
+  frontend:
+    build:
+      context: ./frontend
+      target: production
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:3001
+        NEXT_PUBLIC_BFF_BASE_URL: http://localhost:3002
+    environment:
+      PORT: 10000
+    ports:
+      - "3000:10000"
+
+  storefront:
+    build:
+      context: ./storefront
+      target: production
+    environment:
+      PORT: 10000
+      STOREFRONT_API_URL: http://api:10000
+    ports:
+      - "3003:10000"

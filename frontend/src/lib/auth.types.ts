@@ -5,7 +5,6 @@ export interface UserDto {
   role: string;
   tenantId: string;
   idSeller: string;
-  idSeller: string;
 }
 
 export interface MerchantMembershipDto {

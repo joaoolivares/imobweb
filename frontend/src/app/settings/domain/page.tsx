@@ -63,7 +63,7 @@ export default function SettingsDomainPage() {
       }
       const newValue = typeof value === 'string' || typeof value === 'boolean'
         ? value
-        : value.target.value;
+        : (value as React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>).target.value;
       return { ...prev, [field]: newValue as DomainSettings[keyof DomainSettings] };
     });
   };

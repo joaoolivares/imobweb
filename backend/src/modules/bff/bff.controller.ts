@@ -9,6 +9,11 @@ import { DashboardResponseDto } from './dto/dashboard.response.dto';
 export class BffController {
   constructor(private bffService: BffService) {}
 
+  @Get('health')
+  health() {
+    return { status: 'ok' };
+  }
+
   @Get('dashboard')
   @ApiBearerAuth()
   @UseGuards(BffAuthGuard)

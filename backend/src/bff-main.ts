@@ -7,7 +7,7 @@ async function bootstrap() {
   app.enableCors({
     origin: corsOrigin ? corsOrigin.split(',') : process.env.NODE_ENV !== 'production',
   });
-  const port = Number(process.env.BFF_PORT || 3002);
+  const port = Number(process.env.BFF_PORT || process.env.PORT || 3002);
   await app.listen(port, '0.0.0.0');
   console.log(`BFF is running on: ${await app.getUrl()}`);
 }

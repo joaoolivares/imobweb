@@ -1,5 +1,6 @@
 export enum VehicleStatus {
   AVAILABLE = 'AVAILABLE',
+  PREPARING = 'PREPARING',
   RESERVED = 'RESERVED',
   SOLD = 'SOLD',
   INACTIVE = 'INACTIVE',
