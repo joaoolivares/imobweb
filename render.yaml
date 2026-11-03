@@ -7,9 +7,8 @@ services:
   - type: web
     name: autocarro-api
     runtime: docker
-    rootDir: backend
-    dockerfilePath: ./Dockerfile
-    dockerTarget: production
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     healthCheckPath: /health
     preDeployCommand: npx prisma migrate deploy
     envVars:
@@ -44,9 +43,8 @@ services:
   - type: web
     name: autocarro-bff
     runtime: docker
-    rootDir: backend
-    dockerfilePath: ./Dockerfile
-    dockerTarget: production
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     dockerCommand: node dist/bff-main.js
     healthCheckPath: /health
     envVars:
@@ -61,9 +59,8 @@ services:
   - type: web
     name: autocarro-frontend
     runtime: docker
-    rootDir: frontend
-    dockerfilePath: ./Dockerfile
-    dockerTarget: production
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
     healthCheckPath: /login
     envVars:
       # Inlined at build time; redeploy after changing them.
@@ -75,9 +72,8 @@ services:
   - type: web
     name: autocarro-storefront
     runtime: docker
-    rootDir: storefront
-    dockerfilePath: ./Dockerfile
-    dockerTarget: production
+    dockerfilePath: ./storefront/Dockerfile
+    dockerContext: ./storefront
     healthCheckPath: /
     envVars:
       - key: STOREFRONT_API_URL
