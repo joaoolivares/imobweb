@@ -331,6 +331,8 @@ export default function VehicleDetailPage() {
               variant="secondary"
               type="button"
               onClick={handleOpenQRCodeDrawer}
+              disabled={vehicle.status === 'SOLD'}
+              title={vehicle.status === 'SOLD' ? 'Veículo vendido: QR Code indisponível' : undefined}
               className="gap-2 border border-[#e0e3e5] bg-white text-[#343a46] hover:bg-[#f2f4f6]"
             >
               <QrCode className="size-4 text-[#b70011]" /> QR Code

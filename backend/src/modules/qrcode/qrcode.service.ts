@@ -8,6 +8,7 @@ import { QrCodeResponseDto } from './dto/qrcode.response.dto';
 @Injectable()
 export class QrCodeService {
   private readonly publicAppUrl: string;
+  private readonly storefrontUrl: string;
 
   constructor(
     private prisma: PrismaService,
@@ -17,6 +18,7 @@ export class QrCodeService {
       /\/$/,
       ''
     );
+    this.storefrontUrl = (config.get<string>('STOREFRONT_PUBLIC_URL') || '').replace(/\/$/, '');
   }
 
   async forVehicle(tenantId: string, vehicleId: string): Promise<QrCodeResponseDto> {
@@ -29,8 +31,25 @@ export class QrCodeService {
       tenantId,
       targetType: QrCodeTarget.VEHICLE,
       vehicleId,
-      url: `${this.publicAppUrl}/public/vehicles/${vehicle.publicSlug}`,
+      url: await this.vehicleUrl(tenantId, vehicle.publicSlug),
     });
+  }
+
+  // Points to the tenant's storefront (custom domain, or the storefront preview by slug).
+  private async vehicleUrl(tenantId: string, vehicleSlug: string): Promise<string> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: { settings: true },
+    });
+    const customDomain = tenant?.settings?.customDomain?.trim();
+    if (customDomain) {
+      const base = /^https?:\/\//i.test(customDomain) ? customDomain : `https://${customDomain}`;
+      return `${base.replace(/\/$/, '')}/veiculos/${vehicleSlug}`;
+    }
+    if (tenant && this.storefrontUrl) {
+      return `${this.storefrontUrl}/preview/${encodeURIComponent(tenant.slug)}/veiculos/${vehicleSlug}`;
+    }
+    return `${this.publicAppUrl}/public/vehicles/${vehicleSlug}`;
   }
 
   async forCampaign(tenantId: string, campaignId: string): Promise<QrCodeResponseDto> {
