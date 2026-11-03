@@ -6,6 +6,11 @@ set -e
 replace_placeholder() {
   name="$1"
   value="$(printenv "$name" || true)"
+  if [ -z "$value" ] || [ "$value" = "__${name}__" ]; then
+    echo "WARNING: $name is not set in the service environment; falling back to an empty value." >&2
+    value=""
+  fi
+  echo "$name=$value"
   escaped="$(printf '%s' "$value" | sed 's/[&|\\]/\\&/g')"
   files="$(grep -rl "__${name}__" .next 2>/dev/null || true)"
   [ -z "$files" ] && return 0
