@@ -107,6 +107,14 @@ function safeColor(value: string | null | undefined, fallback: string) {
   return value && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
 }
 
+function readableTextColor(color: string) {
+  const channels = [1, 3, 5].map(index => Number.parseInt(color.slice(index, index + 2), 16) / 255);
+  const luminance = channels
+    .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+    .reduce((total, channel, index) => total + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  return luminance > 0.179 ? '#17100a' : '#fff1e6';
+}
+
 function currency(cents: number) {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 }
@@ -197,9 +205,13 @@ function storeStyle(store: StorefrontLayout) {
     onyx: { primary: '#d97707', secondary: '#1d1f27', accent: '#ffb77d' },
   };
   const fallback = themeColors[store.branding.themeName ?? 'autocarro'] ?? themeColors.autocarro;
+  const primary = safeColor(store.branding.colors.primary, fallback.primary);
+  const secondary = safeColor(store.branding.colors.secondary, fallback.secondary);
   return {
-    '--store-primary': safeColor(store.branding.colors.primary, fallback.primary),
-    '--store-secondary': safeColor(store.branding.colors.secondary, fallback.secondary),
+    '--store-primary': primary,
+    '--store-primary-foreground': readableTextColor(primary),
+    '--store-secondary': secondary,
+    '--store-secondary-foreground': readableTextColor(secondary),
     '--store-accent': safeColor(store.branding.colors.accent, fallback.accent),
     '--store-font-family': 'Plus Jakarta Sans',
     '--store-font-heading': store.branding.typography.fontFamily || 'Space Grotesk',

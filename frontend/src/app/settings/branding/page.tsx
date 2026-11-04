@@ -31,6 +31,14 @@ interface BrandingSettings {
   themeName: ThemeName;
 }
 
+function readableTextColor(color: string) {
+  const channels = [1, 3, 5].map(index => Number.parseInt(color.slice(index, index + 2), 16) / 255);
+  const luminance = channels
+    .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+    .reduce((total, channel, index) => total + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  return luminance > 0.179 ? '#17100a' : '#fff1e6';
+}
+
 function BrandingUpload({ id, label, hint, value, uploading, onFile, onRemove, previewClassName }: {
   id: string;
   label: string;
@@ -520,7 +528,9 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
   const [previewPage, setPreviewPage] = useState<'home' | 'vehicle'>('home');
   const previewStyle = {
     '--preview-primary': themeSettings.primaryColor,
+    '--preview-primary-foreground': readableTextColor(themeSettings.primaryColor),
     '--preview-secondary': themeSettings.secondaryColor,
+    '--preview-secondary-foreground': readableTextColor(themeSettings.secondaryColor),
     '--preview-accent': themeSettings.accentColor,
     '--preview-radius': themeSettings.radius,
     '--preview-font': themeSettings.fontFamily,
@@ -537,16 +547,16 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
             {themeSettings.logo ? (
               <span role="img" aria-label={`Logotipo de ${themeSettings.displayName || 'Minha Revenda'}`} className="h-7 w-24 shrink-0 bg-contain bg-left bg-no-repeat" style={{ backgroundImage: `url("${themeSettings.logo}")` }} />
             ) : (
-              <span className="grid size-7 shrink-0 place-items-center text-[#160c03]" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}><Store className="size-4" /></span>
+              <span className="grid size-7 shrink-0 place-items-center" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)', color: 'var(--preview-primary-foreground)' }}><Store className="size-4" /></span>
             )}
             {!themeSettings.logo && <span className="min-w-0"><span className="block truncate text-[9px] font-bold text-white" style={{ fontFamily: 'var(--preview-font)' }}>{themeSettings.displayName || 'Sua revenda'}</span></span>}
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 border border-[#d97707]/40 px-2 py-1.5 text-[8px] font-bold text-[#ffb77d]" style={cornerStyle}><MessageCircle className="size-3" /> Concierge</span>
+          <span className="inline-flex shrink-0 items-center gap-1 border px-2 py-1.5 text-[8px] font-bold" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-primary) 40%, transparent)', color: 'var(--preview-accent)' }}><MessageCircle className="size-3" /> Concierge</span>
         </header>
 
         <div className="flex gap-1 border-b border-white/10 bg-[#0d1016] px-3 pt-2">
-          <button type="button" aria-pressed={previewPage === 'home'} onClick={() => setPreviewPage('home')} className={`border-b-2 px-2 pb-2 text-[8px] font-bold ${previewPage === 'home' ? 'border-[#ffb77d] text-[#ffb77d]' : 'border-transparent text-[#9ba5b8]'}`}>Home</button>
-          <button type="button" aria-pressed={previewPage === 'vehicle'} onClick={() => setPreviewPage('vehicle')} className={`border-b-2 px-2 pb-2 text-[8px] font-bold ${previewPage === 'vehicle' ? 'border-[#ffb77d] text-[#ffb77d]' : 'border-transparent text-[#9ba5b8]'}`}>Detalhe do veículo</button>
+          <button type="button" aria-pressed={previewPage === 'home'} onClick={() => setPreviewPage('home')} className={`border-b-2 px-2 pb-2 text-[8px] font-bold ${previewPage === 'home' ? '' : 'border-transparent text-[#9ba5b8]'}`} style={previewPage === 'home' ? { borderColor: 'var(--preview-accent)', color: 'var(--preview-accent)' } : undefined}>Home</button>
+          <button type="button" aria-pressed={previewPage === 'vehicle'} onClick={() => setPreviewPage('vehicle')} className={`border-b-2 px-2 pb-2 text-[8px] font-bold ${previewPage === 'vehicle' ? '' : 'border-transparent text-[#9ba5b8]'}`} style={previewPage === 'vehicle' ? { borderColor: 'var(--preview-accent)', color: 'var(--preview-accent)' } : undefined}>Detalhe do veículo</button>
           <span className="ml-auto self-center pb-2 text-[7px] font-bold uppercase tracking-wider text-[#9ba5b8]">Midnight Onyx</span>
         </div>
 
@@ -554,26 +564,26 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
           <>
             <section className="grid gap-3 p-3 sm:grid-cols-[.8fr_1.2fr] sm:items-center sm:p-4">
               <div className="py-1">
-                <span className="inline-flex items-center gap-1 text-[7px] font-extrabold uppercase tracking-widest text-[#ffb77d]"><Store className="size-3" /> {themeSettings.displayName || 'Showroom exclusivo'}</span>
+                <span className="inline-flex items-center gap-1 text-[7px] font-extrabold uppercase tracking-widest" style={{ color: 'var(--preview-accent)' }}><Store className="size-3" /> {themeSettings.displayName || 'Showroom exclusivo'}</span>
                 <h3 className="mt-2 text-lg font-extrabold leading-tight text-white sm:text-xl" style={{ fontFamily: 'var(--preview-font)' }}>Uma experiência exclusiva para encontrar seu próximo carro.</h3>
                 <p className="mt-2 text-[8px] leading-relaxed text-[#aeb7c5]">Explore nosso acervo e fale diretamente com a equipe.</p>
-                <span className="mt-3 inline-flex min-h-7 items-center gap-1 px-2.5 text-[7px] font-extrabold text-[#160c03]" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}>Explorar acervo <ArrowRight className="size-3" /></span>
+                <span className="mt-3 inline-flex min-h-7 items-center gap-1 px-2.5 text-[7px] font-extrabold" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)', color: 'var(--preview-primary-foreground)' }}>Explorar acervo <ArrowRight className="size-3" /></span>
               </div>
-              <div className="relative min-h-36 overflow-hidden border border-[#ffb77d]/30 bg-cover bg-center sm:min-h-44" style={{ ...cornerStyle, backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.88), transparent 70%), url("${heroImage}")` }}>
-                <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[7px] font-bold text-[#ffb77d]">DESTAQUE DO ACERVO</span>
+              <div className="relative min-h-36 overflow-hidden border bg-cover bg-center sm:min-h-44" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-accent) 30%, transparent)', backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.88), transparent 70%), url("${heroImage}")` }}>
+                <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[7px] font-bold" style={{ color: 'var(--preview-accent)' }}>DESTAQUE DO ACERVO</span>
                 <div className="absolute inset-x-2 bottom-2">
                   <span className="block text-[8px] font-bold text-white">Porsche 911 GT3 RS</span>
-                  <strong className="text-[11px] text-[#ffb77d]">R$ 2.450.000</strong>
+                  <strong className="text-[11px]" style={{ color: 'var(--preview-accent)' }}>R$ 2.450.000</strong>
                 </div>
               </div>
             </section>
             <section className="border-t border-white/10 bg-[#0c0f15] p-3">
-              <div className="mb-2 flex items-center justify-between"><div><span className="text-[7px] font-extrabold uppercase tracking-widest text-[#ffb77d]">Curadoria de veículos</span><h4 className="mt-1 text-[11px] font-bold text-white" style={{ fontFamily: 'var(--preview-font)' }}>Destaques do acervo</h4></div><Search className="size-3.5 text-[#ffb77d]" /></div>
+              <div className="mb-2 flex items-center justify-between"><div><span className="text-[7px] font-extrabold uppercase tracking-widest" style={{ color: 'var(--preview-accent)' }}>Curadoria de veículos</span><h4 className="mt-1 text-[11px] font-bold text-white" style={{ fontFamily: 'var(--preview-font)' }}>Destaques do acervo</h4></div><Search className="size-3.5" style={{ color: 'var(--preview-accent)' }} /></div>
               <div className="grid grid-cols-2 gap-2">
                 {['Porsche 911 GT3 RS', 'BMW M4 Competition'].map((vehicle, index) => (
                   <article key={vehicle} className="overflow-hidden border border-white/10 bg-[#11141b]" style={cornerStyle}>
                     <div className="h-16 bg-cover bg-center" style={{ backgroundImage: `url("${heroImage}")` }} />
-                    <div className="p-2"><span className="text-[7px] text-[#9ba5b8]">{index === 0 ? '2024 · 2.400 km' : '2023 · 8.900 km'}</span><h5 className="truncate text-[8px] font-bold text-white">{vehicle}</h5><strong className="text-[8px] text-[#ffb77d]">{index === 0 ? 'R$ 2.450.000' : 'R$ 789.000'}</strong></div>
+                    <div className="p-2"><span className="text-[7px] text-[#9ba5b8]">{index === 0 ? '2024 · 2.400 km' : '2023 · 8.900 km'}</span><h5 className="truncate text-[8px] font-bold text-white">{vehicle}</h5><strong className="text-[8px]" style={{ color: 'var(--preview-accent)' }}>{index === 0 ? 'R$ 2.450.000' : 'R$ 789.000'}</strong></div>
                   </article>
                 ))}
               </div>
@@ -582,24 +592,24 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
         ) : (
           <section className="p-3 sm:p-4">
             <div className="mb-2 flex items-end justify-between gap-2 border-b border-white/10 pb-2">
-              <div><span className="text-[7px] font-extrabold uppercase tracking-widest text-[#ffb77d]">Porsche · 2024/2024</span><h3 className="mt-1 text-base font-extrabold text-white sm:text-lg" style={{ fontFamily: 'var(--preview-font)' }}>911 GT3 RS <span className="text-[#ffb77d]">Weissach</span></h3></div>
+              <div><span className="text-[7px] font-extrabold uppercase tracking-widest" style={{ color: 'var(--preview-accent)' }}>Porsche · 2024/2024</span><h3 className="mt-1 text-base font-extrabold text-white sm:text-lg" style={{ fontFamily: 'var(--preview-font)' }}>911 GT3 RS <span style={{ color: 'var(--preview-accent)' }}>Weissach</span></h3></div>
               <span className="text-right text-[7px] text-[#9ba5b8]">ODÔMETRO<strong className="block text-[9px] text-white">2.400 km</strong></span>
             </div>
-            <div className="relative min-h-36 border border-[#ffb77d]/30 bg-cover bg-center sm:min-h-48" style={{ ...cornerStyle, backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.55), transparent 60%), url("${heroImage}")` }}>
+            <div className="relative min-h-36 border bg-cover bg-center sm:min-h-48" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-accent) 30%, transparent)', backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.55), transparent 60%), url("${heroImage}")` }}>
               <span className="absolute bottom-2 right-2 rounded bg-black/65 px-2 py-1 text-[7px] text-white">1 de 8 fotos</span>
             </div>
             <div className="mt-2 grid gap-2 sm:grid-cols-[1.2fr_.8fr]">
               <article className="border border-white/10 bg-[#11141b] p-2.5" style={cornerStyle}>
-                <span className="text-[7px] font-extrabold uppercase tracking-wider text-[#ffb77d]">Informações do veículo</span>
+                <span className="text-[7px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--preview-accent)' }}>Informações do veículo</span>
                 <h4 className="mt-1 text-[10px] font-bold text-white">Especificações</h4>
                 <div className="mt-2 grid grid-cols-2 gap-1.5">
                   {['525 cv · Potência', '296 km/h · Máxima', 'Automático · Câmbio', 'Arctic Grey · Cor'].map(spec => <span key={spec} className="border border-white/10 bg-white/[.025] px-1.5 py-1 text-[7px] text-[#b8c0cc]">{spec}</span>)}
                 </div>
               </article>
               <article className="border border-white/10 bg-[#11141b] p-2.5" style={cornerStyle}>
-                <span className="text-[7px] font-extrabold uppercase tracking-wider text-[#ffb77d]">Valor para venda</span>
-                <strong className="mt-1 block text-base text-[#ffb77d]">R$ 2.450.000</strong>
-                <span className="mt-2 flex min-h-7 items-center justify-center gap-1 px-2 text-[7px] font-bold text-[#160c03]" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}><MessageCircle className="size-3" /> Falar com concierge</span>
+                <span className="text-[7px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--preview-accent)' }}>Valor para venda</span>
+                <strong className="mt-1 block text-base" style={{ color: 'var(--preview-accent)' }}>R$ 2.450.000</strong>
+                <span className="mt-2 flex min-h-7 items-center justify-center gap-1 px-2 text-[7px] font-bold" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)', color: 'var(--preview-primary-foreground)' }}><MessageCircle className="size-3" /> Falar com concierge</span>
                 <span className="mt-2 block text-[7px] text-[#9ba5b8]">Simulação Private Banking</span>
               </article>
             </div>
