@@ -1,7 +1,8 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { Showroom, StorefrontLoading, StorefrontPreview } from '@/components/storefront-ui';
-import { getStorefrontData, getStorefrontIdentifierFromRequest } from '@/lib/storefront-api';
+import { getStorefrontData, getStorefrontIdentifierFromRequest, getStoreMetadata } from '@/lib/storefront-api';
 
 async function DomainHome() {
   const identifier = await getStorefrontIdentifierFromRequest();
@@ -15,4 +16,8 @@ async function DomainHome() {
 
 export default function Home() {
   return <Suspense fallback={<StorefrontLoading />}><DomainHome /></Suspense>;
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  return getStoreMetadata(await getStorefrontIdentifierFromRequest());
 }

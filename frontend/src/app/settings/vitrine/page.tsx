@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { CarFront, ContactRound, ExternalLink, Home, RotateCcw, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/input';
+import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/authContext';
 
@@ -119,15 +119,14 @@ export default function SettingsStorefrontCopyPage() {
   const field = (key: keyof StorefrontCopy, label: string, maxLength: number, rows = 2) => (
     <div className="space-y-2" key={key}>
       <Label htmlFor={`copy-${key}`}>{label}</Label>
-      <Textarea
+      <RichTextEditor
         id={`copy-${key}`}
         value={copy[key]}
-        onChange={event => update(key, event.target.value)}
-        maxLength={maxLength}
-        rows={rows}
+        onChange={html => update(key, html)}
+        maxLength={maxLength * 8}
+        compact={rows <= 2}
         placeholder="Deixe em branco para usar o texto padrão da vitrine"
       />
-      <p className="text-right text-xs text-muted-foreground">{copy[key].length}/{maxLength}</p>
     </div>
   );
   const storefrontBaseUrl = process.env.NEXT_PUBLIC_STOREFRONT_URL
@@ -147,7 +146,7 @@ export default function SettingsStorefrontCopyPage() {
               <span>{tenantSlug || 'Revenda ativa'}</span>
             </div>
             <h2 className="mt-2 text-xl font-semibold tracking-tight">Conteúdo da vitrine</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Edite os textos públicos da revenda ativa. Campos vazios mantêm o padrão do tema.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Edite os textos públicos da revenda ativa com formatação (negrito, cores, listas, links) ou direto em HTML pelo botão &lt;/&gt;. Campos vazios mantêm o padrão do tema.</p>
           </div>
           {previewUrl && (
             <a

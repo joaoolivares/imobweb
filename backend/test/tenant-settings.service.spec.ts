@@ -37,7 +37,7 @@ describe('TenantSettingsService', () => {
         upsert: jest.fn().mockResolvedValue(settingsA),
       },
     };
-    const service = new TenantSettingsService(prisma as never);
+    const service = new TenantSettingsService(prisma as never, {} as never);
 
     const result = await service.updateForTenant('tenant-a', {
       displayName: 'Loja A',
@@ -60,7 +60,7 @@ describe('TenantSettingsService', () => {
           .mockResolvedValue({ ...tenantB, settings: { ...settingsA, tenantId: 'tenant-b' } }),
       },
     };
-    const service = new TenantSettingsService(prisma as never);
+    const service = new TenantSettingsService(prisma as never, {} as never);
 
     const result = await service.getPublicByIdentifier('loja-b.com.br');
 
@@ -84,11 +84,11 @@ describe('TenantSettingsService', () => {
       tenant: {
         findFirst: jest.fn().mockResolvedValue({
           ...tenantB,
-          settings: { ...settingsA, tenantId: tenantB.id },
+          settings: { ...settingsA, tenantId: tenantB.id, theme: { themeName: 'onyx' } },
         }),
       },
     };
-    const service = new TenantSettingsService(prisma as never);
+    const service = new TenantSettingsService(prisma as never, {} as never);
 
     const result = await service.getLayoutMerchant('LOJA-B.COM.BR');
 
@@ -100,6 +100,7 @@ describe('TenantSettingsService', () => {
       branding: {
         logoUrl: 'https://cdn/logo-a.svg',
         colors: { primary: '#112233' },
+        themeName: 'onyx',
       },
       content: {
         storefrontContent: {
@@ -112,9 +113,11 @@ describe('TenantSettingsService', () => {
     expect(result.content.storefrontContent).not.toHaveProperty('internalSecret');
     expect(result.branding.tokens).toEqual({
       version: 1,
-      themeName: null,
+      themeName: 'onyx',
       fontFamily: null,
       radius: null,
+      logoUrl: 'https://cdn/logo-a.svg',
+      faviconUrl: settingsA.faviconUrl ?? null,
     });
     expect(prisma.tenant.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -138,7 +141,7 @@ describe('TenantSettingsService', () => {
           }),
       },
     };
-    const service = new TenantSettingsService(prisma as never);
+    const service = new TenantSettingsService(prisma as never, {} as never);
 
     await expect(service.getLayoutMerchant('loja-a')).resolves.toMatchObject({
       storefrontTemplate: 'boutique',

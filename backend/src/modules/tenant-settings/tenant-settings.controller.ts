@@ -1,5 +1,19 @@
-import { Body, Controller, Get, Headers, Patch, Param, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  Patch,
+  Param,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser } from '../../common/authenticated-user';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -10,6 +24,31 @@ import { UpdateTenantSettingsDto } from './dto/update-tenant-settings.dto';
 import { TenantSettingsResponseDto } from './dto/tenant-settings.response.dto';
 import { MerchantLayoutResponseDto } from './dto/merchant-layout.response.dto';
 import { TenantSettingsService } from './tenant-settings.service';
+
+const brandingMimeTypes = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/svg+xml',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+]);
+
+const brandingUpload = {
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (
+    _request: unknown,
+    file: Express.Multer.File,
+    callback: (error: Error | null, accept: boolean) => void
+  ) => {
+    if (!brandingMimeTypes.has(file.mimetype)) {
+      callback(new BadRequestException('Unsupported image type'), false);
+      return;
+    }
+    callback(null, true);
+  },
+};
 
 @ApiTags('tenant-settings')
 @Controller()
@@ -33,6 +72,50 @@ export class TenantSettingsController {
     @Body() dto: UpdateTenantSettingsDto
   ): Promise<TenantSettingsResponseDto> {
     return this.service.updateForTenant(user.tenantId, dto);
+  }
+
+  @Post('tenant/settings/logo')
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER, Role.ADMIN)
+  @UseInterceptors(FileInterceptor('file', brandingUpload))
+  uploadLogo(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File
+  ): Promise<TenantSettingsResponseDto> {
+    if (!file) throw new BadRequestException('A valid image file is required');
+    return this.service.uploadBrandingAsset(user.tenantId, 'logo', file);
+  }
+
+  @Post('tenant/settings/favicon')
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER, Role.ADMIN)
+  @UseInterceptors(FileInterceptor('file', brandingUpload))
+  uploadFavicon(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File
+  ): Promise<TenantSettingsResponseDto> {
+    if (!file) throw new BadRequestException('A valid image file is required');
+    return this.service.uploadBrandingAsset(user.tenantId, 'favicon', file);
+  }
+
+  @Delete('tenant/settings/logo')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER, Role.ADMIN)
+  removeLogo(@CurrentUser() user: AuthenticatedUser): Promise<TenantSettingsResponseDto> {
+    return this.service.removeBrandingAsset(user.tenantId, 'logo');
+  }
+
+  @Delete('tenant/settings/favicon')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER, Role.ADMIN)
+  removeFavicon(@CurrentUser() user: AuthenticatedUser): Promise<TenantSettingsResponseDto> {
+    return this.service.removeBrandingAsset(user.tenantId, 'favicon');
   }
 
   @Get('public/tenant-settings/:identifier')

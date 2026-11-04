@@ -1,7 +1,8 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { StorefrontLoading, StorefrontVehicleDetail } from '@/components/storefront-ui';
-import { getStorefrontVehicleData } from '@/lib/storefront-api';
+import { getStorefrontVehicleData, getStoreMetadata } from '@/lib/storefront-api';
 
 type Props = { params: Promise<{ identifier: string; slug: string }> };
 
@@ -23,4 +24,8 @@ async function PreviewVehicleContent({ params }: Props) {
 
 export default function PreviewVehiclePage({ params }: Props) {
   return <Suspense fallback={<StorefrontLoading />}><PreviewVehicleContent params={params} /></Suspense>;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  return getStoreMetadata((await params).identifier);
 }

@@ -1,4 +1,4 @@
-export type ThemeName = 'autocarro' | 'modern' | 'premium' | 'sport';
+export type ThemeName = 'autocarro' | 'modern' | 'premium' | 'sport' | 'onyx';
 
 export interface ThemeTokens {
   background: string;
@@ -109,9 +109,32 @@ export const sport: ThemeTokens = {
   radius: '0.5rem',
 };
 
+// Midnight Onyx storefront theme
+export const onyx: ThemeTokens = {
+  background: '#090c10',
+  foreground: '#e1e2ec',
+  card: '#11141b',
+  cardForeground: '#e1e2ec',
+  primary: '#d97707',
+  primaryForeground: '#fff1e6',
+  secondary: '#1d1f27',
+  secondaryForeground: '#dbc2b0',
+  muted: '#191b23',
+  mutedForeground: '#9ba5b8',
+  accent: '#272a32',
+  accentForeground: '#ffb77d',
+  destructive: '#ffb4ab',
+  destructiveForeground: '#690005',
+  border: '#32353d',
+  input: '#32353d',
+  ring: '#ffb77d',
+  radius: '0.75rem',
+};
+
 export const themes: Record<ThemeName, ThemeTokens> = {
   autocarro,
   modern,
   premium,
   sport,
+  onyx,
 };

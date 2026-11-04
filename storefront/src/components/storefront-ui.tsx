@@ -133,6 +133,25 @@ function transmissionLabel(value: string) {
   return labels[value] ?? value;
 }
 
+// Content is sanitized by the API; `html` is only ever used for storefrontContent values.
+function Rich({ as: Tag, html, text, className, id }: { as: 'h1' | 'h2' | 'h3' | 'p'; html?: string | null; text: string; className?: string; id?: string }) {
+  if (!html) return <Tag className={className} id={id}>{text}</Tag>;
+  if (Tag !== 'p') {
+    const inline = html
+      .replace(/<\/(p|div|h[1-6]|blockquote|li)>\s*(?=<(p|div|h[1-6]|blockquote|li)\b)/gi, '<br>')
+      .replace(/<\/?(p|div|h[1-6]|blockquote|ul|ol|li|hr)\b[^>]*>/gi, '');
+    return <Tag className={className} id={id} dangerouslySetInnerHTML={{ __html: inline }} />;
+  }
+  return <div className={`${className ? `${className} ` : ''}rich-text`} id={id} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+// Formats 10/11-digit Brazilian numbers as (51)8180-8241; anything else is shown as stored.
+function formatPhone(value: string) {
+  const digits = value.replace(/\D/g, '');
+  if (value.trim().startsWith('+') || digits.length < 10 || digits.length > 11) return value;
+  return `(${digits.slice(0, 2)})${digits.slice(2, digits.length - 4)}-${digits.slice(-4)}`;
+}
+
 function whatsappHref(store: StorefrontLayout, text: string) {
   const address = store.content.address && typeof store.content.address === 'object' && !Array.isArray(store.content.address)
     ? store.content.address as Record<string, unknown>
@@ -175,6 +194,7 @@ function storeStyle(store: StorefrontLayout) {
     modern: { primary: '#0d6efd', secondary: '#e9ecef', accent: '#fff3cd' },
     premium: { primary: '#6f42c1', secondary: '#e2e3e5', accent: '#e2e3e5' },
     sport: { primary: '#dc3545', secondary: '#e9ecef', accent: '#ffe5e5' },
+    onyx: { primary: '#d97707', secondary: '#1d1f27', accent: '#ffb77d' },
   };
   const fallback = themeColors[store.branding.themeName ?? 'autocarro'] ?? themeColors.autocarro;
   return {
@@ -187,7 +207,7 @@ function storeStyle(store: StorefrontLayout) {
   } as React.CSSProperties;
 }
 
-function StoreHeader({ store, basePath, catalogMode = false }: { store: StorefrontLayout; basePath: string; catalogMode?: boolean }) {
+function StoreHeader({ store, basePath, catalogMode = false, appearance = 'standard' }: { store: StorefrontLayout; basePath: string; catalogMode?: boolean; appearance?: 'standard' | 'onyx' }) {
   const contactLink = whatsappHref(store, `Olá, ${store.displayName}! Gostaria de falar com a loja.`);
   const titleFont = store.branding.typography.fontFamily || 'Space Grotesk';
 
@@ -206,17 +226,15 @@ function StoreHeader({ store, basePath, catalogMode = false }: { store: Storefro
 
   return (
     <>
-      <header className="store-header">
+      <header className={`store-header${appearance === 'onyx' ? ' store-header--onyx' : ''}`}>
         <Link href={`${basePath}/#inicio`} className="store-brand" aria-label={`Página inicial: ${store.displayName}`}>
           {store.branding.logoUrl ? (
-            <span role="img" aria-label={`Logotipo de ${store.displayName}`} className="store-logo" style={{ backgroundImage: `url("${store.branding.logoUrl}")` }} />
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={store.branding.logoUrl} alt={`Logotipo de ${store.displayName}`} className="store-logo-image" />
           ) : (
             <span className="store-logo-fallback"><Store className="size-5" /></span>
           )}
-          <span className="store-brand-copy">
-            <span className="store-brand-name">RevendaWebCar</span>
-            <span className="store-brand-store">{store.displayName}</span>
-          </span>
+          {!store.branding.logoUrl && (<span className="store-brand-copy"><span className="store-brand-name">{store.displayName}</span></span>)}
         </Link>
         <nav className="store-nav" aria-label="Navegação da loja">
           <Link href={`${basePath}/estoque`} aria-current={catalogMode ? 'page' : undefined}>Meu estoque</Link>
@@ -232,7 +250,7 @@ function StoreHeader({ store, basePath, catalogMode = false }: { store: Storefro
         href={contactLink ?? `${basePath}/#contato`}
         target={contactLink ? '_blank' : undefined}
         rel={contactLink ? 'noreferrer' : undefined}
-        className="floating-whatsapp"
+        className={`floating-whatsapp${appearance === 'onyx' ? ' floating-whatsapp--onyx' : ''}`}
         aria-label={contactLink ? `Conversar com ${store.displayName} pelo WhatsApp` : `WhatsApp indisponível. Consulte o contato de ${store.displayName}`}
         title={contactLink ? 'Fale com a loja pelo WhatsApp' : 'Cadastre o telefone/WhatsApp da loja para ativar a conversa'}
       >
@@ -298,8 +316,8 @@ function StoreContactForm({
   return (
     <div className="store-contact-form">
       <div className="store-contact-form-heading">
-        <h3>{title || 'Envie uma mensagem'}</h3>
-        <p>{description || 'A equipe da loja receberá seus dados para retornar o contato.'}</p>
+        <Rich as="h3" html={title} text="Envie uma mensagem" />
+        <Rich as="p" html={description} text="A equipe da loja receberá seus dados para retornar o contato." />
       </div>
       <form onSubmit={submit}>
         <div className="store-contact-form-grid">
@@ -349,7 +367,7 @@ function VehicleCard({ vehicle, basePath }: { vehicle: StorefrontVehicle; basePa
   );
 }
 
-export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured' }: ShowroomProps) {
+function StandardShowroom({ store, vehicles, basePath, inventoryMode = 'featured' }: ShowroomProps) {
   const [search, setSearch] = useState('');
   const [brandFilter, setBrandFilter] = useState('');
   const [modelFilter, setModelFilter] = useState('');
@@ -438,8 +456,8 @@ export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured'
         <div className="showroom-hero-overlay" />
         <div className="showroom-hero-content">
           <span className="showroom-eyebrow"><ShieldCheck className="size-4" /> {store.displayName}</span>
-            <h1>{copy.heroTitle || 'Encontre seu próximo carro.'}</h1>
-            <p>{copy.heroDescription || store.content.description || `Explore os veículos disponíveis da ${store.displayName} e fale diretamente com a equipe.`}</p>
+            <Rich as="h1" html={copy.heroTitle} text={'Encontre seu próximo carro.'} />
+            <Rich as="p" html={copy.heroDescription} text={store.content.description || `Explore os veículos disponíveis da ${store.displayName} e fale diretamente com a equipe.`} />
           <div className="showroom-hero-actions">
             <a href="#estoque" className="button-primary">Ver estoque <ArrowRight className="size-4" /></a>
             {contactLink && <a href={contactLink} target="_blank" rel="noreferrer" className="button-hero-secondary"><MessageCircle className="size-4" /> Falar no WhatsApp</a>}
@@ -453,8 +471,8 @@ export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured'
           <div className="catalog-page-heading-inner">
             <nav aria-label="Você está em"><Link href={`${basePath}/#inicio`}>Início</Link><ChevronRight className="size-3.5" /><span>Meu estoque</span></nav>
             <span className="section-eyebrow">{store.displayName}</span>
-            <h1>{copy.inventoryTitle || 'Meu estoque'}</h1>
-            <p>{copy.inventoryDescription || 'Encontre o veículo certo entre os modelos disponíveis na loja.'}</p>
+            <Rich as="h1" html={copy.inventoryTitle} text={'Meu estoque'} />
+            <Rich as="p" html={copy.inventoryDescription} text={'Encontre o veículo certo entre os modelos disponíveis na loja.'} />
             {vehicleFilterForm}
           </div>
         </section>
@@ -473,8 +491,8 @@ export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured'
         <div className="inventory-heading">
           <div>
             <span className="section-eyebrow">{inventoryMode === 'featured' ? 'Os mais vistos' : 'Catálogo completo'}</span>
-            <h2>{copy.inventoryTitle || (inventoryMode === 'featured' ? 'Destaques do estoque' : 'Veículos disponíveis')}</h2>
-            <p>{copy.inventoryDescription || (inventoryMode === 'featured' ? `Exibindo ${displayedVehicles.length} de ${filteredVehicles.length} veículos encontrados.` : `${filteredVehicles.length} ${filteredVehicles.length === 1 ? 'veículo encontrado' : 'veículos encontrados'} para os filtros selecionados.`)}</p>
+            <Rich as="h2" html={copy.inventoryTitle} text={(inventoryMode === 'featured' ? 'Destaques do estoque' : 'Veículos disponíveis')} />
+            <Rich as="p" html={copy.inventoryDescription} text={(inventoryMode === 'featured' ? `Exibindo ${displayedVehicles.length} de ${filteredVehicles.length} veículos encontrados.` : `${filteredVehicles.length} ${filteredVehicles.length === 1 ? 'veículo encontrado' : 'veículos encontrados'} para os filtros selecionados.`)} />
           </div>
           {inventoryMode === 'featured' && vehicles.length > 6 && <Link href={`${basePath}/estoque`} className="view-full-inventory">Ver todo o estoque <ArrowRight className="size-4" /></Link>}
           <label className="inventory-search">
@@ -539,8 +557,8 @@ export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured'
         <div className="store-about-inner">
           <div className="about-copy">
             <span className="section-eyebrow"><Store className="size-4" /> Sobre a loja</span>
-            <h2>{copy.aboutTitle || 'Um bom caminho para o seu próximo carro.'}</h2>
-            <p>{copy.aboutDescription || store.content.description || `Conheça os veículos da ${store.displayName} e converse com a equipe para encontrar a opção ideal para você.`}</p>
+            <Rich as="h2" html={copy.aboutTitle} text={'Um bom caminho para o seu próximo carro.'} />
+            <Rich as="p" html={copy.aboutDescription} text={store.content.description || `Conheça os veículos da ${store.displayName} e converse com a equipe para encontrar a opção ideal para você.`} />
             <div className="about-stock-summary">
               <CarFront className="size-5" />
               <span><strong>{vehicles.length.toLocaleString('pt-BR')}</strong> {vehicles.length === 1 ? 'veículo anunciado' : 'veículos anunciados'} nesta vitrine</span>
@@ -549,8 +567,8 @@ export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured'
           <aside id="contato" className="about-contact">
             <div className="about-contact-heading">
               <span className="about-contact-kicker">Atendimento da loja</span>
-              <h3>{copy.contactTitle || 'Fale com a equipe'}</h3>
-              <p>{copy.contactDescription || `Tire suas dúvidas diretamente com a ${store.displayName}.`}</p>
+              <Rich as="h3" html={copy.contactTitle} text={'Fale com a equipe'} />
+              <Rich as="p" html={copy.contactDescription} text={`Tire suas dúvidas diretamente com a ${store.displayName}.`} />
             </div>
             {storeAddress.length > 0 && (
               <div className="about-address">
@@ -560,7 +578,7 @@ export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured'
             )}
             {(store.content.phone || contactLink) && (
               <div className="about-contact-actions">
-                {store.content.phone && <a href={`tel:${store.content.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" /> {store.content.phone}</a>}
+                {store.content.phone && <a href={`tel:${store.content.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" /> {formatPhone(store.content.phone)}</a>}
                 {contactLink && <a href={contactLink} target="_blank" rel="noreferrer" className="about-whatsapp-link"><MessageCircle className="size-4" /> Chamar no WhatsApp <ArrowUpRight className="size-4" /></a>}
               </div>
             )}
@@ -572,7 +590,7 @@ export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured'
       <footer className="store-footer">
         <div className="store-footer-main">
           <div className="store-footer-identity">
-            <Link href={`${basePath}/#inicio`} className="store-footer-brand">RevendaWebCar</Link>
+            <Link href={`${basePath}/#inicio`} className="store-footer-brand">{store.displayName}</Link>
             <span className="store-footer-store">Vitrine de {store.displayName}</span>
             <p>{store.content.description || `Estoque e atendimento da ${store.displayName}.`}</p>
           </div>
@@ -583,7 +601,7 @@ export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured'
             <Link href={`${basePath}/#sobre`}>Contato</Link>
           </nav>
           <div className="store-footer-contact">
-            {store.content.phone && <a href={`tel:${store.content.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" /> {store.content.phone}</a>}
+            {store.content.phone && <a href={`tel:${store.content.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" /> {formatPhone(store.content.phone)}</a>}
             {contactLink && <a href={contactLink} target="_blank" rel="noreferrer"><ArrowUpRight className="size-4" /> WhatsApp da loja</a>}
           </div>
         </div>
@@ -596,7 +614,7 @@ export function Showroom({ store, vehicles, basePath, inventoryMode = 'featured'
   );
 }
 
-export function StorefrontVehicleDetail({ store, vehicle, relatedVehicles, basePath }: VehicleDetailProps) {
+function StandardStorefrontVehicleDetail({ store, vehicle, relatedVehicles, basePath }: VehicleDetailProps) {
   const photos = [...vehicle.photos].sort((first, second) => first.position - second.position);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [downPaymentPercent, setDownPaymentPercent] = useState(30);
@@ -712,17 +730,17 @@ export function StorefrontVehicleDetail({ store, vehicle, relatedVehicles, baseP
               {contactLink
                 ? <a href={contactLink} target="_blank" rel="noreferrer" className="button-primary vehicle-contact-button"><MessageCircle className="size-4" /> Falar no WhatsApp <ArrowUpRight className="size-4" /></a>
                 : <a href={store.content.phone ? `tel:${store.content.phone.replace(/[^\d+]/g, '')}` : `${basePath}/#contato`} className="button-primary vehicle-contact-button"><Phone className="size-4" /> Fale com a loja</a>}
-              <p className="vehicle-contact-note">{copy.vehicleContactNote || 'Consulte disponibilidade e condições diretamente com a loja.'}</p>
+              <Rich as="p" className="vehicle-contact-note" html={copy.vehicleContactNote} text={'Consulte disponibilidade e condições diretamente com a loja.'} />
             </section>
 
             <section className="vehicle-finance-panel" aria-labelledby="vehicle-finance-title">
-              <div className="vehicle-finance-heading"><Calculator className="size-5" /><h2 id="vehicle-finance-title">{copy.financeTitle || 'Simular valores'}</h2></div>
+              <div className="vehicle-finance-heading"><Calculator className="size-5" /><Rich as="h2" id="vehicle-finance-title" html={copy.financeTitle} text={'Simular valores'} /></div>
               <label className="vehicle-down-payment-label" htmlFor="vehicle-down-payment"><span>Entrada ({downPaymentPercent}%)</span><strong>{currency(downPaymentAmount)}</strong></label>
               <input id="vehicle-down-payment" className="vehicle-down-payment" type="range" min="0" max="80" step="5" value={downPaymentPercent} onChange={event => setDownPaymentPercent(Number(event.target.value))} />
               <div className="vehicle-finance-terms" role="group" aria-label="Prazo para cálculo de referência">
                 {[36, 48, 60].map(term => <button key={term} type="button" aria-pressed={financeTerm === term} onClick={() => setFinanceTerm(term)}><span>{term} parcelas de</span><strong>{currency(financeBalance / term)}</strong></button>)}
               </div>
-              <p className="vehicle-finance-disclaimer">{copy.financeDisclaimer || 'Valores de referência sem juros ou taxas. Não representam oferta, aprovação ou condição de financiamento.'}</p>
+              <Rich as="p" className="vehicle-finance-disclaimer" html={copy.financeDisclaimer} text={'Valores de referência sem juros ou taxas. Não representam oferta, aprovação ou condição de financiamento.'} />
               {financingLink && <a href={financingLink} target="_blank" rel="noreferrer" className="vehicle-finance-contact">Consultar condições com a loja <ArrowUpRight className="size-4" /></a>}
             </section>
 
@@ -730,7 +748,7 @@ export function StorefrontVehicleDetail({ store, vehicle, relatedVehicles, baseP
               <span className="vehicle-detail-section-kicker">Atendimento</span>
               <h2>{store.displayName}</h2>
               {storeAddress.length > 0 && <address>{storeAddress.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}</address>}
-              {store.content.phone && <a href={`tel:${store.content.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" /> {store.content.phone}</a>}
+              {store.content.phone && <a href={`tel:${store.content.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" /> {formatPhone(store.content.phone)}</a>}
               {contactLink && <a href={contactLink} target="_blank" rel="noreferrer"><Phone className="size-4" /> WhatsApp da loja <ArrowUpRight className="size-4" /></a>}
               <StoreContactForm store={store} vehicleSlug={vehicle.slug} title={copy.contactTitle} description={copy.contactDescription} />
             </section>
@@ -747,7 +765,7 @@ export function StorefrontVehicleDetail({ store, vehicle, relatedVehicles, baseP
       <footer className="store-footer">
         <div className="store-footer-main">
           <div className="store-footer-identity">
-            <Link href={`${basePath}/#inicio`} className="store-footer-brand">RevendaWebCar</Link>
+            <Link href={`${basePath}/#inicio`} className="store-footer-brand">{store.displayName}</Link>
             <span className="store-footer-store">Vitrine de {store.displayName}</span>
             <p>{store.content.description || `Estoque e atendimento da ${store.displayName}.`}</p>
           </div>
@@ -756,7 +774,7 @@ export function StorefrontVehicleDetail({ store, vehicle, relatedVehicles, baseP
             <Link href={`${basePath}/#sobre`}>Contato</Link>
           </nav>
           <div className="store-footer-contact">
-            {store.content.phone && <a href={`tel:${store.content.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" /> {store.content.phone}</a>}
+            {store.content.phone && <a href={`tel:${store.content.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" /> {formatPhone(store.content.phone)}</a>}
             {contactLink && <a href={contactLink} target="_blank" rel="noreferrer"><ArrowUpRight className="size-4" /> WhatsApp da loja</a>}
           </div>
         </div>
@@ -767,6 +785,250 @@ export function StorefrontVehicleDetail({ store, vehicle, relatedVehicles, baseP
       </footer>
     </main>
   );
+}
+
+function OnyxShowroom({ store, vehicles, basePath, inventoryMode = 'featured' }: ShowroomProps) {
+  const [search, setSearch] = useState('');
+  const [brandFilter, setBrandFilter] = useState('');
+  const [financeVehicleSlug, setFinanceVehicleSlug] = useState(vehicles[0]?.slug ?? '');
+  const [downPaymentPercent, setDownPaymentPercent] = useState(30);
+  const [financeTerm, setFinanceTerm] = useState(36);
+  const [tradeIn, setTradeIn] = useState({ name: '', vehicle: '', year: '' });
+  const copy = store.content.storefrontContent ?? {};
+  const primaryVehicle = vehicles[0];
+  const primaryPhoto = primaryVehicle?.photos[0]?.url;
+  const contactLink = whatsappHref(store, `Olá, ${store.displayName}! Gostaria de conhecer os veículos disponíveis.`);
+  const brands = Array.from(new Set(vehicles.map(vehicle => vehicle.brand))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const filteredVehicles = vehicles.filter(vehicle => {
+    const matchesBrand = !brandFilter || vehicle.brand === brandFilter;
+    const searchText = `${vehicle.brand} ${vehicle.model} ${vehicle.version ?? ''} ${vehicle.year}`.toLocaleLowerCase('pt-BR');
+    return matchesBrand && searchText.includes(search.trim().toLocaleLowerCase('pt-BR'));
+  });
+  const displayedVehicles = inventoryMode === 'featured' ? filteredVehicles.slice(0, 6) : filteredVehicles;
+  const selectedFinanceVehicle = vehicles.find(vehicle => vehicle.slug === financeVehicleSlug) ?? vehicles[0];
+  const financeDownPayment = selectedFinanceVehicle ? selectedFinanceVehicle.price * downPaymentPercent / 100 : 0;
+  const financeMonthlyAmount = selectedFinanceVehicle
+    ? (selectedFinanceVehicle.price - financeDownPayment) / financeTerm
+    : 0;
+  const tradeInLink = whatsappHref(store, [
+    `Olá, ${store.displayName}! Gostaria de avaliar meu veículo para troca.`,
+    tradeIn.name && `Nome: ${tradeIn.name}`,
+    tradeIn.vehicle && `Veículo: ${tradeIn.vehicle}`,
+    tradeIn.year && `Ano: ${tradeIn.year}`,
+  ].filter(Boolean).join('\n'));
+
+  return (
+    <main className="storefront storefront-onyx" style={storeStyle(store)}>
+      <StoreHeader store={store} basePath={basePath} catalogMode={inventoryMode === 'catalog'} appearance="onyx" />
+      {inventoryMode === 'featured' ? (
+        <section id="inicio" className="onyx-hero">
+          <div className="onyx-hero-copy">
+            <span className="onyx-eyebrow"><ShieldCheck className="size-3.5" /> Showroom exclusivo · {store.displayName}</span>
+            <Rich as="h1" html={copy.heroTitle} text={'Uma nova experiência para encontrar seu próximo carro.'} />
+            <Rich as="p" html={copy.heroDescription} text={store.content.description || `Explore o acervo da ${store.displayName} e converse diretamente com a equipe.`} />
+            <div className="onyx-hero-actions">
+              <a href="#estoque" className="onyx-button-primary">Explorar acervo <ArrowRight className="size-4" /></a>
+              {contactLink && <a href={contactLink} target="_blank" rel="noreferrer" className="onyx-button-secondary"><MessageCircle className="size-4" /> Concierge</a>}
+            </div>
+          </div>
+          <Link
+            href={primaryVehicle ? `${basePath}/veiculos/${encodeURIComponent(primaryVehicle.slug)}` : '#estoque'}
+            className={`onyx-hero-visual${primaryPhoto ? '' : ' onyx-hero-visual--empty'}`}
+            style={primaryPhoto ? { backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.88), transparent 55%), url("${primaryPhoto}")` } : undefined}
+            aria-label={primaryVehicle ? `Ver ${primaryVehicle.brand} ${primaryVehicle.model}` : 'Explore o estoque'}
+          >
+            <span className="onyx-featured-label"><span /> Destaque do acervo</span>
+            <span className="onyx-featured-info">
+              <span>{primaryVehicle ? `${primaryVehicle.brand} ${primaryVehicle.model} ${primaryVehicle.version ?? ''}` : 'Descubra nosso acervo'}</span>
+              <strong>{primaryVehicle ? currency(primaryVehicle.price) : 'Novos veículos em breve'}</strong>
+            </span>
+            <span className="onyx-featured-action">Ver veículo <ArrowUpRight className="size-4" /></span>
+          </Link>
+          <div className="onyx-trust-grid">
+            <div><ShieldCheck className="size-4" /><strong>{vehicles.length.toLocaleString('pt-BR')}</strong><span>veículos disponíveis</span></div>
+            <div><MessageCircle className="size-4" /><strong>Atendimento</strong><span>direto com a loja</span></div>
+            <div><CarFront className="size-4" /><strong>Seu próximo carro</strong><span>começa por aqui</span></div>
+          </div>
+        </section>
+      ) : (
+        <section id="inicio" className="onyx-catalog-heading">
+          <span className="onyx-eyebrow"><Store className="size-3.5" /> {store.displayName}</span>
+          <Rich as="h1" html={copy.inventoryTitle} text={'Acervo disponível'} />
+          <Rich as="p" html={copy.inventoryDescription} text={'Encontre o veículo ideal entre os modelos disponíveis.'} />
+        </section>
+      )}
+
+      <section className="onyx-filter-bar" aria-label="Buscar e filtrar veículos">
+        <label><Search className="size-4" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Marca, modelo ou versão" aria-label="Buscar veículo por marca, modelo ou versão" /></label>
+        <label className="onyx-brand-filter"><span>Marca</span><select value={brandFilter} onChange={event => setBrandFilter(event.target.value)} aria-label="Filtrar por marca"><option value="">Todas as marcas</option>{brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
+        <a href="#estoque" className="onyx-button-primary"><Search className="size-4" /><span>Buscar acervo</span></a>
+      </section>
+
+      <section id="estoque" className="onyx-inventory">
+        <div className="onyx-section-heading">
+          <div><span className="onyx-eyebrow">{inventoryMode === 'featured' ? 'Curadoria de veículos' : 'Catálogo completo'}</span><Rich as="h2" html={copy.inventoryTitle} text={(inventoryMode === 'featured' ? 'Destaques do acervo' : 'Veículos disponíveis')} /></div>
+          <p>{displayedVehicles.length} {displayedVehicles.length === 1 ? 'veículo' : 'veículos'} encontrados</p>
+          {inventoryMode === 'featured' && vehicles.length > 6 && <Link href={`${basePath}/estoque`} className="onyx-text-link">Ver acervo completo <ArrowRight className="size-4" /></Link>}
+        </div>
+        {displayedVehicles.length ? (
+          <div className="onyx-vehicle-list">
+            {displayedVehicles.map(vehicle => <VehicleCard key={vehicle.slug} vehicle={vehicle} basePath={basePath} />)}
+          </div>
+        ) : (
+          <div className="onyx-empty-state"><CarFront className="size-8" /><p>{vehicles.length ? 'Nenhum veículo corresponde à busca.' : 'A loja está preparando novos veículos para o estoque.'}</p></div>
+        )}
+      </section>
+
+      {inventoryMode === 'featured' && (
+        <>
+          <section className="onyx-tools" aria-label="Serviços para compradores">
+            <article id="avaliacao" className="onyx-tool-card">
+              <span className="onyx-eyebrow"><CarFront className="size-3.5" /> Avaliação de seminovo</span>
+              <h2>Seu próximo carro começa com uma boa troca.</h2>
+              <p>Conte um pouco sobre seu veículo e envie os dados diretamente para a equipe da loja.</p>
+              {tradeInLink ? (
+                <form onSubmit={event => { event.preventDefault(); window.open(tradeInLink, '_blank', 'noopener,noreferrer'); }} className="onyx-trade-form">
+                  <input value={tradeIn.vehicle} onChange={event => setTradeIn(current => ({ ...current, vehicle: event.target.value }))} placeholder="Marca e modelo" aria-label="Marca e modelo do veículo para avaliação" />
+                  <input value={tradeIn.year} onChange={event => setTradeIn(current => ({ ...current, year: event.target.value.replace(/\D/g, '') }))} placeholder="Ano" inputMode="numeric" aria-label="Ano do veículo para avaliação" />
+                  <input value={tradeIn.name} onChange={event => setTradeIn(current => ({ ...current, name: event.target.value }))} placeholder="Seu nome (opcional)" aria-label="Seu nome" />
+                  <button type="submit" className="onyx-button-primary">Solicitar avaliação <ArrowUpRight className="size-4" /></button>
+                </form>
+              ) : <a className="onyx-button-primary" href={store.content.phone ? `tel:${store.content.phone.replace(/[^\d+]/g, '')}` : `${basePath}/#contato`}>Fale com a loja <Phone className="size-4" /></a>}
+            </article>
+            <article id="financiamento" className="onyx-tool-card onyx-finance-card">
+              <span className="onyx-eyebrow"><Calculator className="size-3.5" /> Planeje sua compra</span>
+              <h2>Simule condições para seu próximo veículo.</h2>
+              {vehicles.length > 0 ? (
+                <>
+                  <label className="onyx-finance-select">Veículo<select value={financeVehicleSlug} onChange={event => setFinanceVehicleSlug(event.target.value)}>{vehicles.map(vehicle => <option key={vehicle.slug} value={vehicle.slug}>{vehicle.brand} {vehicle.model} — {currency(vehicle.price)}</option>)}</select></label>
+                  <label className="onyx-range-label">Entrada ({downPaymentPercent}%)<input type="range" min="0" max="80" step="5" value={downPaymentPercent} onChange={event => setDownPaymentPercent(Number(event.target.value))} /></label>
+                  <label className="onyx-finance-select">Prazo<select value={financeTerm} onChange={event => setFinanceTerm(Number(event.target.value))}><option value={24}>24 meses</option><option value={36}>36 meses</option><option value={48}>48 meses</option><option value={60}>60 meses</option></select></label>
+                  <div className="onyx-finance-summary"><span>{currency(financeDownPayment)} de entrada</span><strong>{currency(financeMonthlyAmount)} <small>/ mês sem juros · {financeTerm}x</small></strong></div>
+                  <p className="onyx-disclaimer">Estimativa sem juros ou taxas; não representa proposta de financiamento.</p>
+                  {contactLink && <a href={contactLink} target="_blank" rel="noreferrer" className="onyx-text-link">Consultar condições <ArrowUpRight className="size-4" /></a>}
+                </>
+              ) : <p>As condições estarão disponíveis quando houver veículos no estoque.</p>}
+            </article>
+          </section>
+          <section id="sobre" className="onyx-about">
+            <div><span className="onyx-eyebrow"><Store className="size-3.5" /> Sobre a loja</span><Rich as="h2" html={copy.aboutTitle} text={`Conheça a ${store.displayName}`} /><Rich as="p" html={copy.aboutDescription} text={store.content.description || 'Entre em contato com a equipe para conhecer mais sobre a loja e o acervo.'} /></div>
+            <div id="contato" className="onyx-about-contact">
+              <Rich as="h3" html={copy.contactTitle} text={'Fale com a equipe'} />
+              <Rich as="p" html={copy.contactDescription} text={`Tire suas dúvidas diretamente com a ${store.displayName}.`} />
+              <StoreContactForm store={store} title={copy.contactTitle} description={copy.contactDescription} />
+            </div>
+          </section>
+        </>
+      )}
+
+      <footer className="onyx-footer"><Link href={`${basePath}/#inicio`}>{store.displayName}</Link><span>© {new Date().getFullYear()} {store.displayName}. Todos os direitos reservados.</span><span>Vitrine por RevendaWebCar</span></footer>
+    </main>
+  );
+}
+
+function OnyxVehicleDetail({ store, vehicle, relatedVehicles, basePath }: VehicleDetailProps) {
+  const photos = [...vehicle.photos].sort((first, second) => first.position - second.position);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [downPaymentPercent, setDownPaymentPercent] = useState(30);
+  const [financeTerm, setFinanceTerm] = useState(36);
+  const [shareMessage, setShareMessage] = useState('');
+  const photo = photos[activePhotoIndex]?.url;
+  const copy = store.content.storefrontContent ?? {};
+  const contactLink = whatsappHref(store, `Olá, ${store.displayName}! Tenho interesse no ${vehicle.brand} ${vehicle.model} ${vehicle.year}.`);
+  const financingLink = whatsappHref(store, `Olá, ${store.displayName}! Gostaria de consultar condições para o ${vehicle.brand} ${vehicle.model} ${vehicle.year}, anunciado por ${currency(vehicle.price)}.`);
+  const downPaymentAmount = vehicle.price * downPaymentPercent / 100;
+  const financeBalance = vehicle.price - downPaymentAmount;
+  const specifications = [
+    ['Ano / modelo', `${vehicle.year} / ${vehicle.modelYear}`],
+    ['Quilometragem', `${Number(vehicle.mileage).toLocaleString('pt-BR')} km`],
+    ['Combustível', fuelLabel(vehicle.characteristics.fuelType)],
+    ['Câmbio', transmissionLabel(vehicle.characteristics.transmission)],
+    ['Cor', vehicle.characteristics.color],
+    ['Motor', vehicle.characteristics.engine],
+    ['Portas', vehicle.characteristics.doors ? String(vehicle.characteristics.doors) : null],
+  ].filter((item): item is [string, string] => Boolean(item[1]));
+  const changePhoto = (offset: number) => setActivePhotoIndex(current => (current + offset + photos.length) % photos.length);
+  const shareVehicle = async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: `${vehicle.brand} ${vehicle.model}`, url: window.location.href });
+      else {
+        await navigator.clipboard.writeText(window.location.href);
+        setShareMessage('Link copiado');
+        window.setTimeout(() => setShareMessage(''), 2200);
+      }
+    } catch {
+      setShareMessage('Não foi possível compartilhar o link.');
+    }
+  };
+
+  return (
+    <main className="storefront storefront-onyx" style={storeStyle(store)}>
+      <StoreHeader store={store} basePath={basePath} appearance="onyx" />
+      <div className="onyx-detail-shell">
+        <div className="onyx-detail-utility">
+          <Link href={`${basePath}/#estoque`} className="onyx-text-link"><ArrowLeft className="size-4" /> Voltar ao showroom</Link>
+          <div><span className="onyx-status-badge"><ShieldCheck className="size-3.5" /> Disponível para consulta</span><button type="button" className="onyx-icon-button" onClick={shareVehicle} aria-label="Compartilhar veículo" title="Compartilhar veículo"><Share2 className="size-4" /></button>{shareMessage && <span role="status">{shareMessage}</span>}</div>
+        </div>
+
+        <section className="onyx-vehicle-heading">
+          <div><span className="onyx-eyebrow">{vehicle.brand} · {vehicle.year}/{vehicle.modelYear}</span><h1>{vehicle.model} <span>{vehicle.version}</span></h1></div>
+          <div className="onyx-heading-spec"><span>Quilometragem</span><strong>{Number(vehicle.mileage).toLocaleString('pt-BR')} km</strong></div>
+          <div className="onyx-heading-spec"><span>Acabamento</span><strong>{vehicle.characteristics.color}</strong></div>
+        </section>
+
+        <section className="onyx-gallery" aria-label={`Fotos de ${vehicle.brand} ${vehicle.model}`}>
+          <div className={`onyx-gallery-stage${photo ? '' : ' onyx-gallery-stage--empty'}`} role="group" aria-label={`${vehicle.brand} ${vehicle.model}${photo ? `, foto ${activePhotoIndex + 1} de ${photos.length}` : ', sem fotos cadastradas'}`} style={photo ? { backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.7), transparent 50%), url("${photo}")` } : undefined}>
+            {!photo && <CarFront className="size-16" />}
+            {photos.length > 1 && <><button type="button" onClick={() => changePhoto(-1)} aria-label="Foto anterior"><ChevronLeft className="size-5" /></button><button type="button" onClick={() => changePhoto(1)} aria-label="Próxima foto"><ChevronRight className="size-5" /></button></>}
+            <span className="onyx-gallery-count">{photos.length ? `Foto ${activePhotoIndex + 1} de ${photos.length}` : 'Fotos não cadastradas'}</span>
+          </div>
+          {photos.length > 1 && <div className="onyx-gallery-thumbnails" aria-label="Fotos do veículo">{photos.map((item, index) => <button key={`${item.position}-${item.url}`} type="button" aria-label={`Ver foto ${index + 1}`} aria-pressed={activePhotoIndex === index} className={activePhotoIndex === index ? 'active' : ''} onClick={() => setActivePhotoIndex(index)}><span style={{ backgroundImage: `url("${item.url}")` }} /></button>)}</div>}
+        </section>
+
+        <section className="onyx-detail-columns">
+          <div className="onyx-detail-information">
+            <article className="onyx-detail-panel">
+              <span className="onyx-eyebrow"><Gauge className="size-3.5" /> Informações do veículo</span>
+              <h2>Especificações</h2>
+              <dl className="onyx-specification-grid">{specifications.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+            </article>
+            {vehicle.description && <article className="onyx-detail-panel"><span className="onyx-eyebrow">Detalhes</span><h2>Sobre este veículo</h2><p>{vehicle.description}</p></article>}
+          </div>
+          <aside className="onyx-purchase-column">
+            <article className="onyx-purchase-panel">
+              <span className="onyx-eyebrow">Valor anunciado</span><strong className="onyx-price">{currency(vehicle.price)}</strong>
+              {contactLink ? <a href={contactLink} target="_blank" rel="noreferrer" className="onyx-button-primary"><MessageCircle className="size-4" /> Falar com a loja pelo WhatsApp</a> : <a href={store.content.phone ? `tel:${store.content.phone.replace(/[^\d+]/g, '')}` : `${basePath}/#contato`} className="onyx-button-primary"><Phone className="size-4" /> Fale com a loja</a>}
+              <Rich as="p" html={copy.vehicleContactNote} text={'Consulte disponibilidade e condições diretamente com a loja.'} />
+            </article>
+            <article className="onyx-detail-panel onyx-detail-finance">
+              <span className="onyx-eyebrow"><Calculator className="size-3.5" /> Simulação de referência</span>
+              <label className="onyx-range-label">Entrada ({downPaymentPercent}%) · {currency(downPaymentAmount)}<input type="range" min="0" max="80" step="5" value={downPaymentPercent} onChange={event => setDownPaymentPercent(Number(event.target.value))} /></label>
+              <div className="onyx-term-selector" role="group" aria-label="Prazo para cálculo de referência">{[24, 36, 48].map(term => <button key={term} type="button" aria-pressed={financeTerm === term} onClick={() => setFinanceTerm(term)}>{term} meses</button>)}</div>
+              <strong className="onyx-monthly-estimate">{currency(financeBalance / financeTerm)} <small>/ mês sem juros</small></strong>
+              <Rich as="p" className="onyx-disclaimer" html={copy.financeDisclaimer} text={'Estimativa sem juros ou taxas. Não representa proposta ou aprovação de financiamento.'} />
+              {financingLink && <a href={financingLink} target="_blank" rel="noreferrer" className="onyx-text-link">Consultar condições <ArrowUpRight className="size-4" /></a>}
+            </article>
+            <article className="onyx-detail-panel onyx-dealer-card"><span className="onyx-eyebrow">Atendimento</span><h2>{store.displayName}</h2>{store.content.phone && <a href={`tel:${store.content.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" /> {formatPhone(store.content.phone)}</a>}<StoreContactForm store={store} vehicleSlug={vehicle.slug} title={copy.contactTitle} description={copy.contactDescription} /></article>
+          </aside>
+        </section>
+
+        {relatedVehicles.length > 0 && <section className="onyx-related"><div className="onyx-section-heading"><div><span className="onyx-eyebrow">Outras opções</span><h2>Mais veículos do acervo</h2></div><Link href={`${basePath}/#estoque`} className="onyx-text-link">Ver acervo completo <ArrowRight className="size-4" /></Link></div><div className="onyx-related-grid">{relatedVehicles.map(item => <VehicleCard key={item.slug} vehicle={item} basePath={basePath} />)}</div></section>}
+      </div>
+      <footer className="onyx-footer"><Link href={`${basePath}/#inicio`}>{store.displayName}</Link><span>© {new Date().getFullYear()} {store.displayName}. Todos os direitos reservados.</span><span>Vitrine por RevendaWebCar</span></footer>
+    </main>
+  );
+}
+
+export function Showroom(props: ShowroomProps) {
+  return props.store.branding.themeName === 'onyx'
+    ? <OnyxShowroom {...props} />
+    : <StandardShowroom {...props} />;
+}
+
+export function StorefrontVehicleDetail(props: VehicleDetailProps) {
+  return props.store.branding.themeName === 'onyx'
+    ? <OnyxVehicleDetail {...props} />
+    : <StandardStorefrontVehicleDetail {...props} />;
 }
 
 export function StorefrontPreview() {

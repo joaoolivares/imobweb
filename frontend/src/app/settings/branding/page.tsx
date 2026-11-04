@@ -13,7 +13,7 @@ import {
   CardTitle
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, ChevronRight, Image as ImageIcon, MessageCircle, Search, Store } from 'lucide-react';
+import { ArrowRight, ChevronRight, Image as ImageIcon, MessageCircle, Search, Store, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
@@ -29,6 +29,69 @@ interface BrandingSettings {
   fontFamily: string;
   radius: string;
   themeName: ThemeName;
+}
+
+function BrandingUpload({ id, label, hint, value, uploading, onFile, onRemove, previewClassName }: {
+  id: string;
+  label: string;
+  hint: string;
+  value: string;
+  uploading: boolean;
+  onFile: (file: File) => void;
+  onRemove: () => void;
+  previewClassName: string;
+}) {
+  const [dragging, setDragging] = useState(false);
+  return (
+    <div className="space-y-3">
+      <Label htmlFor={id}>{label}</Label>
+      <label
+        htmlFor={id}
+        onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          const file = event.dataTransfer.files?.[0];
+          if (file) onFile(file);
+        }}
+        className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors ${dragging ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/60'}`}
+      >
+        {value ? (
+          <div className="relative">
+            <button
+              type="button"
+              aria-label={`Remover ${label.toLowerCase()}`}
+              disabled={uploading}
+              onClick={(event) => { event.preventDefault(); event.stopPropagation(); onRemove(); }}
+              className="absolute -right-3 -top-3 z-10 grid size-6 place-items-center rounded-full bg-destructive text-destructive-foreground shadow hover:opacity-90"
+            >
+              <X className="size-3.5" />
+            </button>
+            <div role="img" aria-label={`Prévia de ${label.toLowerCase()}`} className={`rounded border border-border bg-contain bg-no-repeat ${previewClassName}`} style={{ backgroundImage: `url("${value}")` }} />
+          </div>
+        ) : (
+          <>
+            <ImageIcon className="size-5 text-muted-foreground" />
+            <span className="text-xs text-muted-foreground">{uploading ? 'Enviando...' : hint}</span>
+          </>
+        )}
+        {value && uploading && <span className="text-xs text-muted-foreground">Enviando...</span>}
+        <input
+          id={id}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico"
+          className="sr-only"
+          disabled={uploading}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) onFile(file);
+          }}
+        />
+      </label>
+    </div>
+  );
 }
 
 export default function SettingsBrandingPage() {
@@ -48,6 +111,7 @@ export default function SettingsBrandingPage() {
 
   const [savedSettings, setSavedSettings] = useState<BrandingSettings>(settings);
   const [previewTheme, setPreviewTheme] = useState<BrandingSettings | null>(null);
+  const [uploading, setUploading] = useState<'logo' | 'favicon' | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoadingSettings, setIsLoadingSettings] = useState(true);
   const [settingsError, setSettingsError] = useState<string | null>(null);
@@ -102,6 +166,53 @@ export default function SettingsBrandingPage() {
       const newValue = typeof value === 'string' ? value : (value.target as HTMLInputElement).value;
       return { ...prev, [field]: newValue as BrandingSettings[keyof BrandingSettings] };
     });
+  };
+
+  const handleUpload = async (kind: 'logo' | 'favicon', file: File) => {
+    setUploading(kind);
+    setSettingsError(null);
+    setSaveMessage(null);
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/tenant/settings/${kind}`, {
+        method: 'POST',
+        body,
+      });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        const message = Array.isArray(errorData.message) ? errorData.message.join('; ') : errorData.message;
+        throw new Error(message || 'Não foi possível enviar a imagem.');
+      }
+      const result = await response.json();
+      const url: string = (kind === 'logo' ? result.logoUrl : result.faviconUrl) ?? '';
+      setSettings(current => ({ ...current, [kind]: url }));
+      setSavedSettings(current => ({ ...current, [kind]: url }));
+      setPreviewTheme(current => (current ? { ...current, [kind]: url } : current));
+      setSaveMessage(kind === 'logo' ? 'Logotipo enviado e salvo.' : 'Favicon enviado e salvo.');
+    } catch (cause) {
+      setSettingsError(cause instanceof Error ? cause.message : 'Erro ao enviar a imagem.');
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const handleRemove = async (kind: 'logo' | 'favicon') => {
+    setUploading(kind);
+    setSettingsError(null);
+    setSaveMessage(null);
+    try {
+      const response = await authFetch(`/tenant/settings/${kind}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Não foi possível remover a imagem.');
+      setSettings(current => ({ ...current, [kind]: '' }));
+      setSavedSettings(current => ({ ...current, [kind]: '' }));
+      setPreviewTheme(current => (current ? { ...current, [kind]: '' } : current));
+      setSaveMessage(kind === 'logo' ? 'Logotipo removido.' : 'Favicon removido.');
+    } catch (cause) {
+      setSettingsError(cause instanceof Error ? cause.message : 'Erro ao remover a imagem.');
+    } finally {
+      setUploading(null);
+    }
   };
 
   const handleThemeNameChange = (value: string) => {
@@ -213,52 +324,27 @@ export default function SettingsBrandingPage() {
                 />
               </div>
               {/* Logo */}
-              <div className="space-y-3">
-                <Label htmlFor="logo-upload">Logotipo</Label>
-                <div className="flex items-center space-x-3">
-                  <Input
-                    id="logo-upload"
-                    placeholder="URL do logotipo"
-                    value={settings.logo}
-                    onChange={(e) => handleChange('logo', e)}
-                  />
-                  <Button variant="secondary" size="icon">
-                    <ImageIcon className="h-4 w-4" />
-                  </Button>
-                </div>
-                {settings.logo && (
-                  <div className="mt-2">
-                    <div role="img" aria-label="Prévia do logotipo" className="h-16 w-48 rounded border border-border bg-contain bg-left bg-no-repeat" style={{ backgroundImage: `url("${settings.logo}")` }} />
-                  </div>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Faça upload do seu logotipo (recomendado: PNG com fundo transparente)
-                </p>
-              </div>
+              <BrandingUpload
+                id="logo-upload"
+                label="Logotipo"
+                hint="Arraste o logotipo ou clique para selecionar (PNG com fundo transparente, at� 2 MB)"
+                value={settings.logo}
+                uploading={uploading === 'logo'}
+                onFile={(file) => handleUpload('logo', file)}
+                onRemove={() => handleRemove('logo')}
+                previewClassName="h-16 w-48 bg-left"
+              />
 
-              {/* Favicon */}
-              <div className="space-y-3">
-                <Label htmlFor="favicon-upload">Favicon</Label>
-                <div className="flex items-center space-x-3">
-                  <Input
-                    id="favicon-upload"
-                    placeholder="URL do favicon"
-                    value={settings.favicon}
-                    onChange={(e) => handleChange('favicon', e)}
-                  />
-                  <Button variant="secondary" size="icon">
-                    <ImageIcon className="h-4 w-4" />
-                  </Button>
-                </div>
-                {settings.favicon && (
-                  <div className="mt-2 flex items-center space-x-2">
-                    <div role="img" aria-label="Prévia do favicon" className="size-8 rounded border border-border bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${settings.favicon}")` }} />
-                  </div>
-                )}
-                <p className="text-xs text-muted-foreground">
-                  Faça upload do favicon (recomendado: ICO ou PNG 32x32px)
-                </p>
-              </div>
+              <BrandingUpload
+                id="favicon-upload"
+                label="Favicon"
+                hint="Arraste o favicon ou clique para selecionar (ICO ou PNG 32x32px, at� 2 MB)"
+                value={settings.favicon}
+                uploading={uploading === 'favicon'}
+                onFile={(file) => handleUpload('favicon', file)}
+                onRemove={() => handleRemove('favicon')}
+                previewClassName="size-8 bg-center"
+              />
 
               {/* Colors */}
               <div className="space-y-3">
@@ -373,9 +459,7 @@ export default function SettingsBrandingPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="autocarro">RevendaWebCar (Padrão)</SelectItem>
-                    <SelectItem value="modern">Moderno</SelectItem>
-                    <SelectItem value="premium">Premium</SelectItem>
-                    <SelectItem value="sport">Esporte</SelectItem>
+                    <SelectItem value="onyx">Midnight Onyx (Tema 2)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -411,7 +495,7 @@ export default function SettingsBrandingPage() {
           <CardHeader>
             <CardTitle>Visualização em Tempo Real</CardTitle>
             <CardDescription>
-              Clique em Visualizar para aplicar as alterações nesta prévia do showroom.
+              Clique em Visualizar para aplicar as alterações. No tema Onyx, alterne entre a home e o detalhe do veículo na própria prévia.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-6 space-y-6">
@@ -433,6 +517,7 @@ export default function SettingsBrandingPage() {
 }
 
 function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings }) {
+  const [previewPage, setPreviewPage] = useState<'home' | 'vehicle'>('home');
   const previewStyle = {
     '--preview-primary': themeSettings.primaryColor,
     '--preview-secondary': themeSettings.secondaryColor,
@@ -444,19 +529,96 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
   const heroImage = 'https://lh3.googleusercontent.com/aida-public/AB6AXuBURdLlqVVknMNL5HP8kqgj7k3Dcp3H2zUr7_eWzmF0u3WlU7mMjW2POPrBmLeLkeLtD4QBvsXxiUVwhepPhTbxtABne-zH2W5kg8v1LYNcOshGPErGk9HtHFtQtYZxy7uagMPtONSj-rXydImkzQP7ez1-ZUBhZwTzo7x9swdMvf9M3tspoXb8np2j-N_H3YLUWP2nNi0DNXwvaSYLmtMr0Qt3HfWK17XBwQjInk1Kcv7WmiaqihX5mQ';
   const cornerStyle = { borderRadius: 'var(--preview-radius)' };
 
+  if (themeSettings.themeName === 'onyx') {
+    return (
+      <div className="overflow-hidden border border-[#34343a] bg-[#090c10] text-[#e1e2ec] shadow-lg" style={previewStyle}>
+        <header className="flex min-h-12 items-center justify-between gap-2 border-b border-white/10 bg-[#11141b] px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {themeSettings.logo ? (
+              <span role="img" aria-label={`Logotipo de ${themeSettings.displayName || 'Minha Revenda'}`} className="h-7 w-24 shrink-0 bg-contain bg-left bg-no-repeat" style={{ backgroundImage: `url("${themeSettings.logo}")` }} />
+            ) : (
+              <span className="grid size-7 shrink-0 place-items-center text-[#160c03]" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}><Store className="size-4" /></span>
+            )}
+            {!themeSettings.logo && <span className="min-w-0"><span className="block truncate text-[9px] font-bold text-white" style={{ fontFamily: 'var(--preview-font)' }}>{themeSettings.displayName || 'Sua revenda'}</span></span>}
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 border border-[#d97707]/40 px-2 py-1.5 text-[8px] font-bold text-[#ffb77d]" style={cornerStyle}><MessageCircle className="size-3" /> Concierge</span>
+        </header>
+
+        <div className="flex gap-1 border-b border-white/10 bg-[#0d1016] px-3 pt-2">
+          <button type="button" aria-pressed={previewPage === 'home'} onClick={() => setPreviewPage('home')} className={`border-b-2 px-2 pb-2 text-[8px] font-bold ${previewPage === 'home' ? 'border-[#ffb77d] text-[#ffb77d]' : 'border-transparent text-[#9ba5b8]'}`}>Home</button>
+          <button type="button" aria-pressed={previewPage === 'vehicle'} onClick={() => setPreviewPage('vehicle')} className={`border-b-2 px-2 pb-2 text-[8px] font-bold ${previewPage === 'vehicle' ? 'border-[#ffb77d] text-[#ffb77d]' : 'border-transparent text-[#9ba5b8]'}`}>Detalhe do veículo</button>
+          <span className="ml-auto self-center pb-2 text-[7px] font-bold uppercase tracking-wider text-[#9ba5b8]">Midnight Onyx</span>
+        </div>
+
+        {previewPage === 'home' ? (
+          <>
+            <section className="grid gap-3 p-3 sm:grid-cols-[.8fr_1.2fr] sm:items-center sm:p-4">
+              <div className="py-1">
+                <span className="inline-flex items-center gap-1 text-[7px] font-extrabold uppercase tracking-widest text-[#ffb77d]"><Store className="size-3" /> {themeSettings.displayName || 'Showroom exclusivo'}</span>
+                <h3 className="mt-2 text-lg font-extrabold leading-tight text-white sm:text-xl" style={{ fontFamily: 'var(--preview-font)' }}>Uma experiência exclusiva para encontrar seu próximo carro.</h3>
+                <p className="mt-2 text-[8px] leading-relaxed text-[#aeb7c5]">Explore nosso acervo e fale diretamente com a equipe.</p>
+                <span className="mt-3 inline-flex min-h-7 items-center gap-1 px-2.5 text-[7px] font-extrabold text-[#160c03]" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}>Explorar acervo <ArrowRight className="size-3" /></span>
+              </div>
+              <div className="relative min-h-36 overflow-hidden border border-[#ffb77d]/30 bg-cover bg-center sm:min-h-44" style={{ ...cornerStyle, backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.88), transparent 70%), url("${heroImage}")` }}>
+                <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[7px] font-bold text-[#ffb77d]">DESTAQUE DO ACERVO</span>
+                <div className="absolute inset-x-2 bottom-2">
+                  <span className="block text-[8px] font-bold text-white">Porsche 911 GT3 RS</span>
+                  <strong className="text-[11px] text-[#ffb77d]">R$ 2.450.000</strong>
+                </div>
+              </div>
+            </section>
+            <section className="border-t border-white/10 bg-[#0c0f15] p-3">
+              <div className="mb-2 flex items-center justify-between"><div><span className="text-[7px] font-extrabold uppercase tracking-widest text-[#ffb77d]">Curadoria de veículos</span><h4 className="mt-1 text-[11px] font-bold text-white" style={{ fontFamily: 'var(--preview-font)' }}>Destaques do acervo</h4></div><Search className="size-3.5 text-[#ffb77d]" /></div>
+              <div className="grid grid-cols-2 gap-2">
+                {['Porsche 911 GT3 RS', 'BMW M4 Competition'].map((vehicle, index) => (
+                  <article key={vehicle} className="overflow-hidden border border-white/10 bg-[#11141b]" style={cornerStyle}>
+                    <div className="h-16 bg-cover bg-center" style={{ backgroundImage: `url("${heroImage}")` }} />
+                    <div className="p-2"><span className="text-[7px] text-[#9ba5b8]">{index === 0 ? '2024 · 2.400 km' : '2023 · 8.900 km'}</span><h5 className="truncate text-[8px] font-bold text-white">{vehicle}</h5><strong className="text-[8px] text-[#ffb77d]">{index === 0 ? 'R$ 2.450.000' : 'R$ 789.000'}</strong></div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          </>
+        ) : (
+          <section className="p-3 sm:p-4">
+            <div className="mb-2 flex items-end justify-between gap-2 border-b border-white/10 pb-2">
+              <div><span className="text-[7px] font-extrabold uppercase tracking-widest text-[#ffb77d]">Porsche · 2024/2024</span><h3 className="mt-1 text-base font-extrabold text-white sm:text-lg" style={{ fontFamily: 'var(--preview-font)' }}>911 GT3 RS <span className="text-[#ffb77d]">Weissach</span></h3></div>
+              <span className="text-right text-[7px] text-[#9ba5b8]">ODÔMETRO<strong className="block text-[9px] text-white">2.400 km</strong></span>
+            </div>
+            <div className="relative min-h-36 border border-[#ffb77d]/30 bg-cover bg-center sm:min-h-48" style={{ ...cornerStyle, backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.55), transparent 60%), url("${heroImage}")` }}>
+              <span className="absolute bottom-2 right-2 rounded bg-black/65 px-2 py-1 text-[7px] text-white">1 de 8 fotos</span>
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-[1.2fr_.8fr]">
+              <article className="border border-white/10 bg-[#11141b] p-2.5" style={cornerStyle}>
+                <span className="text-[7px] font-extrabold uppercase tracking-wider text-[#ffb77d]">Informações do veículo</span>
+                <h4 className="mt-1 text-[10px] font-bold text-white">Especificações</h4>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  {['525 cv · Potência', '296 km/h · Máxima', 'Automático · Câmbio', 'Arctic Grey · Cor'].map(spec => <span key={spec} className="border border-white/10 bg-white/[.025] px-1.5 py-1 text-[7px] text-[#b8c0cc]">{spec}</span>)}
+                </div>
+              </article>
+              <article className="border border-white/10 bg-[#11141b] p-2.5" style={cornerStyle}>
+                <span className="text-[7px] font-extrabold uppercase tracking-wider text-[#ffb77d]">Valor para venda</span>
+                <strong className="mt-1 block text-base text-[#ffb77d]">R$ 2.450.000</strong>
+                <span className="mt-2 flex min-h-7 items-center justify-center gap-1 px-2 text-[7px] font-bold text-[#160c03]" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}><MessageCircle className="size-3" /> Falar com concierge</span>
+                <span className="mt-2 block text-[7px] text-[#9ba5b8]">Simulação Private Banking</span>
+              </article>
+            </div>
+          </section>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-white text-[#191c1e] shadow-sm" style={previewStyle}>
       <header className="flex min-h-12 items-center justify-between gap-2 border-b border-[#e4e7eb] bg-white px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           {themeSettings.logo ? (
-            <span role="img" aria-label={`Logotipo de ${themeSettings.displayName || 'Minha Revenda'}`} className="size-7 shrink-0 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${themeSettings.logo}")` }} />
+            <span role="img" aria-label={`Logotipo de ${themeSettings.displayName || 'Minha Revenda'}`} className="h-7 w-24 shrink-0 bg-contain bg-left bg-no-repeat" style={{ backgroundImage: `url("${themeSettings.logo}")` }} />
           ) : (
             <span className="grid size-7 shrink-0 place-items-center text-white" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)' }}><Store className="size-4" /></span>
           )}
-          <span className="min-w-0">
-            <span className="block truncate text-[9px] font-bold text-[#343a46]" style={{ fontFamily: 'var(--preview-font)' }}>RevendaWebCar</span>
-            <span className="block truncate text-[8px] text-[#7c8492]">{themeSettings.displayName || 'Sua revenda'}</span>
-          </span>
+          {!themeSettings.logo && <span className="min-w-0"><span className="block truncate text-[9px] font-bold text-[#343a46]" style={{ fontFamily: 'var(--preview-font)' }}>{themeSettings.displayName || 'Sua revenda'}</span></span>}
         </div>
         <nav className="hidden items-center gap-3 text-[8px] font-semibold sm:flex" style={{ color: 'var(--preview-secondary)' }} aria-label="Prévia da navegação da vitrine">
           <span>Meu estoque</span><span>Financiamento</span><span>A loja</span>

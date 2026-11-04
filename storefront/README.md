@@ -28,9 +28,9 @@ O backend local usa `http://localhost:3001` por padrão. Para apontar a outro am
 
 O storefront usa `GET /public/merchants/:identifier/layout`, `GET /public/merchants/:identifier/vehicles` e `GET /public/merchants/:identifier/vehicles/:slug`. As respostas são públicas e limitadas ao tenant identificado pelo slug/domínio; nenhum token do painel é enviado.
 
-## Primeiro tema
+## Temas da vitrine
 
-`showroom` usa os dados de branding da revenda, apresenta uma vitrine responsiva do estoque disponível e encaminha contatos para WhatsApp/telefone quando cadastrados. A escolha entre vários templates ainda não está ativa; os próximos temas serão definidos em iterações posteriores.
+O tema `autocarro` (padrão) mantém o layout claro original. O tema `onyx` adiciona a experiência Midnight Onyx, com fundo escuro, acentos dourados, home com destaque cinematográfico e página de veículo com galeria ampla e painel de contato. Ambos usam os mesmos dados, cartões, filtros, contatos e recursos de vitrine; a seleção é feita em **Configurações > Branding > Tema Base**.
 
 ## Verificações
 

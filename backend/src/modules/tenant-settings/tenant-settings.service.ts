@@ -1,5 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { STORAGE_PROVIDER, StorageProvider } from '../media/storage-provider';
 import { Prisma } from '@prisma/client';
+import { sanitizeRichText } from '../../common/sanitize-rich-text';
 import { PrismaService } from '../../database/prisma.service';
 import { UpdateTenantSettingsDto } from './dto/update-tenant-settings.dto';
 import { TenantSettingsResponseDto } from './dto/tenant-settings.response.dto';
@@ -15,27 +18,40 @@ function mapStorefrontContent(value: unknown): MerchantStorefrontContentDto {
       : {};
   const read = (key: string, maxLength: number): string | null => {
     const text = content[key];
-    return typeof text === 'string' && text.trim() ? text.trim().slice(0, maxLength) : null;
+    if (typeof text !== 'string' || !text.trim()) return null;
+    const clean = sanitizeRichText(text);
+    return clean && clean.length <= maxLength ? clean : null;
   };
 
   return {
-    heroTitle: read('heroTitle', 100),
-    heroDescription: read('heroDescription', 400),
-    inventoryTitle: read('inventoryTitle', 100),
-    inventoryDescription: read('inventoryDescription', 300),
-    aboutTitle: read('aboutTitle', 120),
-    aboutDescription: read('aboutDescription', 1000),
-    contactTitle: read('contactTitle', 100),
-    contactDescription: read('contactDescription', 400),
-    vehicleContactNote: read('vehicleContactNote', 300),
-    financeTitle: read('financeTitle', 100),
-    financeDisclaimer: read('financeDisclaimer', 300),
+    heroTitle: read('heroTitle', 800),
+    heroDescription: read('heroDescription', 3200),
+    inventoryTitle: read('inventoryTitle', 800),
+    inventoryDescription: read('inventoryDescription', 2400),
+    aboutTitle: read('aboutTitle', 960),
+    aboutDescription: read('aboutDescription', 8000),
+    contactTitle: read('contactTitle', 800),
+    contactDescription: read('contactDescription', 3200),
+    vehicleContactNote: read('vehicleContactNote', 2400),
+    financeTitle: read('financeTitle', 800),
+    financeDisclaimer: read('financeDisclaimer', 2400),
   };
+}
+
+function sanitizeStorefrontContent(content: object): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(content)) {
+    if (typeof value === 'string') result[key] = sanitizeRichText(value);
+  }
+  return result;
 }
 
 @Injectable()
 export class TenantSettingsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Inject(STORAGE_PROVIDER) private storage: StorageProvider
+  ) {}
 
   async getForTenant(tenantId: string): Promise<TenantSettingsResponseDto> {
     const tenant = await this.prisma.tenant.findUnique({
@@ -52,13 +68,85 @@ export class TenantSettingsService {
   ): Promise<TenantSettingsResponseDto> {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
     if (!tenant) throw new NotFoundException('Tenant not found');
-    const data = dto as unknown as Omit<Prisma.TenantSettingsUncheckedCreateInput, 'tenantId'>;
+    const data = {
+      ...dto,
+      ...(dto.storefrontContent && { storefrontContent: sanitizeStorefrontContent(dto.storefrontContent) }),
+    } as unknown as Omit<Prisma.TenantSettingsUncheckedCreateInput, 'tenantId'>;
     const settings = await this.prisma.tenantSettings.upsert({
       where: { tenantId },
       create: { tenantId, ...data },
       update: data,
     });
     return this.toResponse(tenant.slug, settings, true);
+  }
+
+  async uploadBrandingAsset(
+    tenantId: string,
+    kind: 'logo' | 'favicon',
+    file: { buffer: Buffer; mimetype: string }
+  ): Promise<TenantSettingsResponseDto> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: { settings: true },
+    });
+    if (!tenant) throw new NotFoundException('Tenant not found');
+
+    const extensions: Record<string, string> = {
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+      'image/svg+xml': 'svg',
+      'image/x-icon': 'ico',
+      'image/vnd.microsoft.icon': 'ico',
+    };
+    const extension = extensions[file.mimetype];
+    if (!extension) throw new BadRequestException('Unsupported image type');
+
+    const field = kind === 'logo' ? 'logoUrl' : 'faviconUrl';
+    const prefix = `tenants/${tenantId}/branding/`;
+    const uploaded = await this.storage.upload({
+      key: `${prefix}${kind}-${randomUUID()}.${extension}`,
+      body: file.buffer,
+      contentType: file.mimetype,
+    });
+
+    const settings = await this.prisma.tenantSettings.upsert({
+      where: { tenantId },
+      create: { tenantId, [field]: uploaded.url },
+      update: { [field]: uploaded.url },
+    });
+
+    await this.deleteStoredAsset(tenantId, tenant.settings?.[field]);
+
+    return this.toResponse(tenant.slug, settings, true);
+  }
+
+  async removeBrandingAsset(
+    tenantId: string,
+    kind: 'logo' | 'favicon'
+  ): Promise<TenantSettingsResponseDto> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: { settings: true },
+    });
+    if (!tenant) throw new NotFoundException('Tenant not found');
+    const field = kind === 'logo' ? 'logoUrl' : 'faviconUrl';
+    const settings = await this.prisma.tenantSettings.upsert({
+      where: { tenantId },
+      create: { tenantId },
+      update: { [field]: null },
+    });
+    await this.deleteStoredAsset(tenantId, tenant.settings?.[field]);
+    return this.toResponse(tenant.slug, settings, true);
+  }
+
+  private async deleteStoredAsset(tenantId: string, url: unknown): Promise<void> {
+    const prefix = `tenants/${tenantId}/branding/`;
+    const index = typeof url === 'string' ? url.indexOf(prefix) : -1;
+    if (index < 0) return;
+    const key = decodeURIComponent((url as string).slice(index).split('?')[0]);
+    await this.storage.delete(key).catch(() => undefined);
   }
 
   async getPublicByIdentifier(identifier: string): Promise<TenantSettingsResponseDto> {
@@ -85,7 +173,7 @@ export class TenantSettingsService {
       settings?.theme && typeof settings.theme === 'object' && !Array.isArray(settings.theme)
         ? (settings.theme as Record<string, unknown>)
         : {};
-    const allowedThemeNames = ['autocarro', 'modern', 'premium', 'sport'];
+    const allowedThemeNames = ['autocarro', 'modern', 'premium', 'sport', 'onyx'];
     const allowedStorefrontTemplates = ['showroom', 'estoque', 'boutique'] as const;
     const allowedFonts = [
       'Plus Jakarta Sans',
@@ -117,7 +205,14 @@ export class TenantSettingsService {
       /^\d{1,2}(?:\.\d+)?(?:px|rem)$/.test(storedTheme.radius)
         ? storedTheme.radius
         : null;
-    const tokens = { version: 1, themeName, fontFamily, radius };
+    const tokens = {
+      version: 1,
+      themeName,
+      fontFamily,
+      radius,
+      logoUrl: settings?.logoUrl ?? null,
+      faviconUrl: settings?.faviconUrl ?? null,
+    };
 
     return {
       version: 1,

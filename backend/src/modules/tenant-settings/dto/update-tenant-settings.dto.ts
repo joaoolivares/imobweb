@@ -5,57 +5,57 @@ import { ValidateNested } from 'class-validator';
 export class StorefrontContentDto {
   @IsString()
   @IsOptional()
-  @MaxLength(100)
+  @MaxLength(800)
   heroTitle?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(400)
+  @MaxLength(3200)
   heroDescription?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(100)
+  @MaxLength(800)
   inventoryTitle?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(300)
+  @MaxLength(2400)
   inventoryDescription?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(120)
+  @MaxLength(960)
   aboutTitle?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(1000)
+  @MaxLength(8000)
   aboutDescription?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(100)
+  @MaxLength(800)
   contactTitle?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(400)
+  @MaxLength(3200)
   contactDescription?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(300)
+  @MaxLength(2400)
   vehicleContactNote?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(100)
+  @MaxLength(800)
   financeTitle?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(300)
+  @MaxLength(2400)
   financeDisclaimer?: string;
 }
 

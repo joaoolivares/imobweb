@@ -1,4 +1,5 @@
 import { headers } from 'next/headers';
+import type { Metadata } from 'next';
 import type { StorefrontLayout, StorefrontVehicle } from '@/components/storefront-ui';
 
 const API_BASE_URL = (process.env.STOREFRONT_API_URL || 'http://localhost:3001').replace(/\/$/, '');
@@ -18,6 +19,24 @@ async function fetchPublic<T>(path: string): Promise<{ response: Response; data:
   const response = await fetch(`${API_BASE_URL}${path}`, { cache: 'no-store' });
   if (!response.ok) return { response, data: null };
   return { response, data: await response.json() as T };
+}
+
+export async function getStoreMetadata(identifier: string | null): Promise<Metadata> {
+  if (!identifier) return { title: 'Vitrine', description: 'Encontre veículos disponíveis.' };
+  const { data } = await fetchPublic<StorefrontLayout>(
+    `/public/merchants/${encodeURIComponent(identifier)}/layout`
+  ).catch(() => ({ data: null }));
+  if (!data) return { title: 'Vitrine' };
+  const seoTitle = (data.seo as { title?: unknown } | null)?.title;
+  const seoDescription = (data.seo as { description?: unknown } | null)?.description;
+  return {
+    title: typeof seoTitle === 'string' && seoTitle.trim() ? seoTitle : data.displayName,
+    description:
+      typeof seoDescription === 'string' && seoDescription.trim()
+        ? seoDescription
+        : `Veículos disponíveis em ${data.displayName}.`,
+    ...(data.branding.faviconUrl ? { icons: { icon: data.branding.faviconUrl } } : {}),
+  };
 }
 
 export async function getStorefrontData(identifier: string): Promise<StorefrontData | null> {

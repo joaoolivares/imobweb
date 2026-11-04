@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'RevendaWebCar',
-  description: 'Encontre veículos disponíveis nas revendas RevendaWebCar.',
+  title: 'Vitrine',
+  description: 'Encontre veículos disponíveis.',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

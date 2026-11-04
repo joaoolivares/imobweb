@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import type { ThemeName } from '@/lib/themes';
+
+const themeNames: ThemeName[] = ['autocarro', 'onyx'];
 
 export default function ThemePreview() {
   const { theme, setTheme, tokens } = useTheme();
@@ -22,14 +25,14 @@ export default function ThemePreview() {
           </div>
 
           <div className="space-y-4">
-            {[ 'autocarro', 'modern', 'premium', 'sport' ].map((t) => (
+            {themeNames.map((t) => (
               <div key={t} className="flex items-center">
                 <Switch
                   checked={theme === t}
-                  onCheckedChange={(checked: boolean) => { if (checked) setTheme(t as any); }}
+                  onCheckedChange={(checked: boolean) => { if (checked) setTheme(t); }}
                   aria-label={`Switch to ${t} theme`}
                 />
-                <span className="ml-3">{t === 'autocarro' ? 'RevendaWebCar (Padrão)' : t}</span>
+                <span className="ml-3">{t === 'autocarro' ? 'RevendaWebCar (Padrão)' : t === 'onyx' ? 'Midnight Onyx (Tema 2)' : t}</span>
               </div>
             ))}
           </div>

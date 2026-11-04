@@ -8,6 +8,13 @@ import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/authContext';
 
+function maskPhone(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits.length ? `(${digits}` : '';
+  if (digits.length <= 6) return `(${digits.slice(0, 2)})${digits.slice(2)}`;
+  return `(${digits.slice(0, 2)})${digits.slice(2, digits.length - 4)}-${digits.slice(-4)}`;
+}
+
 interface StoreAddressForm {
   street: string;
   number: string;
@@ -64,8 +71,8 @@ function formFromSettings(settings: SettingsResponse): StoreForm {
   return {
     displayName: settings.displayName ?? '',
     description: settings.description ?? '',
-    phone: settings.phone ?? '',
-    whatsapp: settings.whatsapp ?? '',
+    phone: maskPhone(settings.phone ?? ''),
+    whatsapp: maskPhone(settings.whatsapp ?? ''),
     contactEmail: settings.contactEmail ?? '',
     address: {
       street: addressValue('street'),
@@ -248,11 +255,11 @@ export default function SettingsStorePage() {
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="store-phone">Telefone</Label>
-                  <Input id="store-phone" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20" type="tel" value={form.phone} onChange={event => updateField('phone', event.target.value)} placeholder="(11) 3333-4444" autoComplete="tel" />
+                  <Input id="store-phone" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20" type="tel" value={form.phone} onChange={event => updateField('phone', maskPhone(event.target.value))} placeholder="(11)3333-4444" inputMode="tel" maxLength={14} autoComplete="tel" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="store-whatsapp">WhatsApp</Label>
-                  <Input id="store-whatsapp" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20" type="tel" value={form.whatsapp} onChange={event => updateField('whatsapp', event.target.value)} placeholder="(11) 99999-9999" autoComplete="tel" />
+                  <Input id="store-whatsapp" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20" type="tel" value={form.whatsapp} onChange={event => updateField('whatsapp', maskPhone(event.target.value))} placeholder="(11)99999-9999" inputMode="tel" maxLength={14} autoComplete="tel" />
                   <p className="text-xs text-muted-foreground">Informe o DDD. O link de conversa é gerado automaticamente.</p>
                 </div>
                 <div className="space-y-2">
