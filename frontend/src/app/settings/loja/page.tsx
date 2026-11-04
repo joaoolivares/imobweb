@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { MapPin, Phone, Save, Trash2, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/authContext';
+import { Role } from '@/lib/role';
 
 function maskPhone(value: string) {
   const digits = value.replace(/\D/g, '').slice(0, 11);
@@ -102,7 +104,8 @@ function nullableText(value: string) {
 }
 
 export default function SettingsStorePage() {
-  const { fetch: authFetch, user } = useAuth();
+  const { fetch: authFetch, logout, merchants, user } = useAuth();
+  const router = useRouter();
   const [form, setForm] = useState<StoreForm>(emptyForm);
   const [savedForm, setSavedForm] = useState<StoreForm>(emptyForm);
   const [hasRecord, setHasRecord] = useState(false);
@@ -110,6 +113,9 @@ export default function SettingsStorePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const activeMerchant = merchants.find(merchant => merchant.idSeller === user?.tenantId);
   const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm);
 
   useEffect(() => {
@@ -196,6 +202,32 @@ export default function SettingsStorePage() {
     const cleared: StoreForm = { ...emptyForm, address: { ...emptyAddress } };
     setForm(cleared);
     void persist(cleared, true);
+  };
+
+  const deleteMerchant = async () => {
+    const merchantName = activeMerchant?.name ?? (form.displayName.trim() || 'revenda ativa');
+    if (!window.confirm(
+      `Excluir permanentemente a revenda "${merchantName}" e todos os seus dados e imagens? Esta ação não pode ser desfeita.`
+    )) return;
+
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/tenant`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        const detail = Array.isArray(payload?.message) ? payload.message.join('; ') : payload?.message;
+        throw new Error(detail || 'Não foi possível excluir a revenda.');
+      }
+
+      logout();
+      router.replace('/login');
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : 'Erro ao excluir a revenda.');
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -326,6 +358,36 @@ export default function SettingsStorePage() {
             </div>
           </div>
         </form>
+
+        {user?.role === Role.OWNER && (
+          <Card className="border-destructive/40 shadow-sm">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-destructive">
+                <Trash2 className="size-4" /> Excluir revenda
+              </CardTitle>
+              <CardDescription>
+                Exclui permanentemente a revenda ativa, incluindo veículos, contatos, campanhas, configurações e imagens. Contas vinculadas a outras revendas serão preservadas.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {deleteError && (
+                <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                  {deleteError}
+                </p>
+              )}
+              <Button
+                type="button"
+                variant="danger"
+                className="gap-2"
+                disabled={isDeleting}
+                onClick={() => void deleteMerchant()}
+              >
+                <Trash2 className="size-4" />
+                {isDeleting ? 'Excluindo revenda...' : 'Excluir esta revenda'}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
