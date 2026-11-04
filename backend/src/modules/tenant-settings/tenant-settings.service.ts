@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { basename, join } from 'node:path';
+import { unlink } from 'node:fs/promises';
 import { STORAGE_PROVIDER, StorageProvider } from '../media/storage-provider';
 import { Prisma } from '@prisma/client';
 import { sanitizeRichText } from '../../common/sanitize-rich-text';
@@ -139,6 +141,88 @@ export class TenantSettingsService {
     });
     await this.deleteStoredAsset(tenantId, tenant.settings?.[field]);
     return this.toResponse(tenant.slug, settings, true);
+  }
+
+  async deleteTenant(tenantId: string): Promise<void> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: { settings: true },
+    });
+    if (!tenant) throw new NotFoundException('Tenant not found');
+
+    const media = await this.prisma.vehicleMedia.findMany({
+      where: { tenantId },
+      select: { storageKey: true },
+    });
+    const storageKeys = new Set(
+      [
+        ...media.map(item => item.storageKey),
+        this.getBrandingStorageKey(tenantId, tenant.settings?.logoUrl),
+        this.getBrandingStorageKey(tenantId, tenant.settings?.faviconUrl),
+      ].filter((key): key is string => key !== null)
+    );
+
+    for (const key of storageKeys) {
+      await this.deleteTenantAsset(tenantId, key);
+    }
+
+    await this.prisma.$transaction(async tx => {
+      const users = await tx.user.findMany({
+        where: { tenantId },
+        select: { id: true },
+      });
+
+      for (const user of users) {
+        const otherMemberships = await tx.tenantMembership.findMany({
+          where: { userId: user.id, tenantId: { not: tenantId } },
+          orderBy: [{ isActive: 'desc' }, { createdAt: 'asc' }],
+          select: { tenantId: true, role: true },
+        });
+        const replacement = otherMemberships[0];
+        if (replacement) {
+          await tx.user.update({
+            where: { id: user.id },
+            data: { tenantId: replacement.tenantId, role: replacement.role },
+          });
+        } else {
+          await tx.user.delete({ where: { id: user.id } });
+        }
+      }
+
+      await tx.qrCode.deleteMany({ where: { tenantId } });
+      await tx.vehicleSale.deleteMany({ where: { tenantId } });
+      await tx.vehicleMedia.deleteMany({ where: { tenantId } });
+      await tx.vehicleAiSuggestion.deleteMany({ where: { tenantId } });
+      await tx.campaign.deleteMany({ where: { tenantId } });
+      await tx.vehicle.deleteMany({ where: { tenantId } });
+      await tx.tenant.delete({ where: { id: tenantId } });
+    });
+  }
+
+  private getBrandingStorageKey(tenantId: string, url: unknown): string | null {
+    const prefix = `tenants/${tenantId}/branding/`;
+    const index = typeof url === 'string' ? url.indexOf(prefix) : -1;
+    if (index < 0) return null;
+    return decodeURIComponent((url as string).slice(index).split('?')[0]);
+  }
+
+  private async deleteTenantAsset(tenantId: string, key: string): Promise<void> {
+    if (key.startsWith('tenants/')) {
+      if (!key.startsWith(`tenants/${tenantId}/`)) {
+        throw new Error('Tenant media key does not belong to the tenant being deleted');
+      }
+      await this.storage.delete(key);
+      return;
+    }
+
+    if (basename(key) !== key) {
+      throw new Error('Unsupported tenant media key');
+    }
+    try {
+      await unlink(join(process.cwd(), 'uploads', 'vehicles', key));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
   }
 
   private async deleteStoredAsset(tenantId: string, url: unknown): Promise<void> {

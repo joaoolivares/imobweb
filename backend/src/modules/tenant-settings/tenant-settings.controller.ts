@@ -5,6 +5,8 @@ import {
   Delete,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   Patch,
   Param,
   Post,
@@ -13,7 +15,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiConsumes, ApiNoContentResponse, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser } from '../../common/authenticated-user';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -54,6 +56,16 @@ const brandingUpload = {
 @Controller()
 export class TenantSettingsController {
   constructor(private service: TenantSettingsService) {}
+
+  @Delete('tenant')
+  @ApiBearerAuth()
+  @ApiNoContentResponse()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER)
+  deleteTenant(@CurrentUser() user: AuthenticatedUser): Promise<void> {
+    return this.service.deleteTenant(user.tenantId);
+  }
 
   @Get('tenant/settings')
   @ApiBearerAuth()

@@ -12,6 +12,17 @@ GET   /tenant/settings
 PATCH /tenant/settings
 ```
 
+Somente `OWNER` pode excluir a revenda autenticada. A operacao remove os dados
+da revenda, incluindo veiculos, vendas, leads, campanhas e imagens, e retorna
+`204 No Content`:
+
+```text
+DELETE /tenant
+```
+
+Contas com vinculo a outras revendas sao preservadas e transferidas para outro
+vinculo; contas exclusivas da revenda excluida tambem sao removidas.
+
 Exemplo de atualizacao:
 
 ```json
