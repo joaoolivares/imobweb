@@ -210,7 +210,7 @@ export default function SettingsBrandingPage() {
     setSettingsError(null);
     setSaveMessage(null);
     try {
-      const response = await authFetch(`/tenant/settings/${kind}`, { method: 'DELETE' });
+      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/tenant/settings/${kind}`, { method: 'DELETE' });
       if (!response.ok) throw new Error('Não foi possível remover a imagem.');
       setSettings(current => ({ ...current, [kind]: '' }));
       setSavedSettings(current => ({ ...current, [kind]: '' }));
