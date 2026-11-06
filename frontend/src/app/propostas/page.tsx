@@ -17,6 +17,7 @@ import {
   stageNeedsDetails,
 } from '@/lib/leads';
 import type { Lead, LeadStatus, MoveExtras } from '@/lib/leads';
+import { maskEmail, maskPhone } from '@/lib/leads';
 import {
   AlertCircle,
   ArrowDownToLine,
@@ -436,11 +437,11 @@ export default function PropostasPage() {
             </label>
             <label className="grid gap-1.5 text-[11px] font-semibold text-[#343a46]">
               Telefone
-              <input value={form.phone} onChange={event => setForm(current => ({ ...current, phone: event.target.value }))} placeholder="(11) 99999-9999" className="h-10 w-full rounded-lg border border-[#e0e3e5] bg-white px-3 text-xs font-normal text-[#191c1e] outline-none transition focus:border-[#dc2626] focus:ring-2 focus:ring-[#dc2626]/10" />
+              <input value={form.phone} onChange={event => setForm(current => ({ ...current, phone: maskPhone(event.target.value) }))} inputMode="tel" maxLength={14} placeholder="(11)99999-9999" className="h-10 w-full rounded-lg border border-[#e0e3e5] bg-white px-3 text-xs font-normal text-[#191c1e] outline-none transition focus:border-[#dc2626] focus:ring-2 focus:ring-[#dc2626]/10" />
             </label>
             <label className="grid gap-1.5 text-[11px] font-semibold text-[#343a46]">
               E-mail
-              <input type="email" value={form.email} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} placeholder="cliente@email.com" className="h-10 w-full rounded-lg border border-[#e0e3e5] bg-white px-3 text-xs font-normal text-[#191c1e] outline-none transition focus:border-[#dc2626] focus:ring-2 focus:ring-[#dc2626]/10" />
+              <input type="email" value={form.email} onChange={event => setForm(current => ({ ...current, email: maskEmail(event.target.value) }))} maxLength={254} autoComplete="email" placeholder="cliente@email.com" className="h-10 w-full rounded-lg border border-[#e0e3e5] bg-white px-3 text-xs font-normal text-[#191c1e] outline-none transition focus:border-[#dc2626] focus:ring-2 focus:ring-[#dc2626]/10" />
             </label>
             <label className="grid gap-1.5 text-[11px] font-semibold text-[#343a46]">
               Veículo de interesse

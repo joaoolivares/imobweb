@@ -21,6 +21,7 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
+import { maskEmail, maskPhone } from '@/lib/leads';
 
 const formatCurrency = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
@@ -658,7 +659,7 @@ export function DashboardOverview() {
 
             {leadFormOpen && <form onSubmit={handleCreateLead} className="mb-4 space-y-2 rounded-lg border border-[#e0e3e5] bg-[#f7f9fb] p-3">
               <input aria-label="Nome do lead" required minLength={2} value={leadForm.name} onChange={event => setLeadForm(current => ({ ...current, name: event.target.value }))} placeholder="Nome do cliente" className="h-9 w-full rounded-md border border-[#e0e3e5] bg-white px-3 text-xs outline-none focus:border-[#b70011]" />
-              <div className="grid grid-cols-2 gap-2"><input aria-label="Telefone do lead" value={leadForm.phone} onChange={event => setLeadForm(current => ({ ...current, phone: event.target.value }))} placeholder="Telefone" className="h-9 min-w-0 rounded-md border border-[#e0e3e5] bg-white px-3 text-xs outline-none focus:border-[#b70011]" /><input aria-label="Email do lead" type="email" value={leadForm.email} onChange={event => setLeadForm(current => ({ ...current, email: event.target.value }))} placeholder="E-mail" className="h-9 min-w-0 rounded-md border border-[#e0e3e5] bg-white px-3 text-xs outline-none focus:border-[#b70011]" /></div>
+              <div className="grid grid-cols-2 gap-2"><input aria-label="Telefone do lead" value={leadForm.phone} onChange={event => setLeadForm(current => ({ ...current, phone: maskPhone(event.target.value) }))} inputMode="tel" maxLength={14} placeholder="(11)99999-9999" className="h-9 min-w-0 rounded-md border border-[#e0e3e5] bg-white px-3 text-xs outline-none focus:border-[#b70011]" /><input aria-label="Email do lead" type="email" value={leadForm.email} onChange={event => setLeadForm(current => ({ ...current, email: maskEmail(event.target.value) }))} maxLength={254} autoComplete="email" placeholder="E-mail" className="h-9 min-w-0 rounded-md border border-[#e0e3e5] bg-white px-3 text-xs outline-none focus:border-[#b70011]" /></div>
               <textarea aria-label="Interesse do lead" value={leadForm.message} onChange={event => setLeadForm(current => ({ ...current, message: event.target.value }))} placeholder="Veículo ou proposta de interesse" rows={2} className="w-full resize-y rounded-md border border-[#e0e3e5] bg-white px-3 py-2 text-xs outline-none focus:border-[#b70011]" />
               <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setLeadFormOpen(false)} className="h-8 px-2 text-xs">Cancelar</Button><Button type="submit" disabled={savingLead} className="h-8 gap-1 bg-[#b70011] px-3 text-xs text-white hover:bg-[#93000b]">{savingLead ? 'Salvando...' : 'Salvar lead'}</Button></div>
             </form>}

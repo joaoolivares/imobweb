@@ -93,6 +93,17 @@ export function formatDateTime(value: string) {
   });
 }
 
+export function maskPhone(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits.length ? `(${digits}` : '';
+  if (digits.length <= 6) return `(${digits.slice(0, 2)})${digits.slice(2)}`;
+  return `(${digits.slice(0, 2)})${digits.slice(2, digits.length - 4)}-${digits.slice(-4)}`;
+}
+
+export function maskEmail(value: string) {
+  return value.replace(/\s/g, '').toLowerCase().slice(0, 254);
+}
+
 export function whatsappUrl(phone: string) {
   const digits = phone.replace(/\D/g, '');
   const withCountry = digits.length <= 11 ? `55${digits}` : digits;
