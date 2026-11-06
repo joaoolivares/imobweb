@@ -27,7 +27,7 @@ RUN npm run build
 
 EXPOSE 3001
 
-# Migrations are applied separately (Render preDeployCommand: npx prisma migrate deploy).
-# API_BASE_URL is only set on the BFF service, so one image can serve both roles
-# even when the platform doesn't override the start command.
-CMD ["sh", "-c", "if [ -n \"$API_BASE_URL\" ]; then exec node dist/bff-main.js; else exec node dist/main.js; fi"]
+# The API applies pending migrations on boot (idempotent), since Render's preDeployCommand
+# isn't available on every plan. API_BASE_URL is only set on the BFF service, so one image
+# can serve both roles even when the platform doesn't override the start command.
+CMD ["sh", "-c", "if [ -n \"$API_BASE_URL\" ]; then exec node dist/bff-main.js; else npx prisma migrate deploy && exec node dist/main.js; fi"]
