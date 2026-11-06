@@ -158,7 +158,7 @@ describe('Dashboard metrics (e2e)', () => {
     await request(app.getHttpServer())
       .patch(`/dashboard/leads/${leadId}`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ status: 'CONTACTED', needsAction: false })
+      .send({ status: 'FIRST_CONTACT', needsAction: false })
       .expect(200);
 
     const saleResponse = await request(app.getHttpServer())

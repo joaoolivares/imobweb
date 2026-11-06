@@ -76,8 +76,39 @@ type LeadRecord = {
   source: string;
   status: string;
   needsAction: boolean;
+  position: number;
+  visitAt: Date | null;
+  proposalAmount: number | null;
+  lostReason: string | null;
+  statusChangedAt: Date;
   createdAt: Date;
   updatedAt: Date;
+};
+
+type LeadActivityRecord = {
+  id: string;
+  leadId: string;
+  tenantId: string;
+  userId: string | null;
+  type: string;
+  fromStatus: string | null;
+  toStatus: string | null;
+  content: string | null;
+  createdAt: Date;
+};
+
+type LeadInclude = {
+  vehicle?: { select?: Record<string, boolean> };
+  activities?: unknown;
+};
+
+type LeadWhere = {
+  tenantId: string;
+  source?: string;
+  vehicleId?: string;
+  id?: { not?: string };
+  status?: string | { notIn?: string[] };
+  OR?: Array<Partial<Record<'name' | 'email' | 'phone', { contains: string }>>>;
 };
 
 type MediaRecord = {
@@ -191,6 +222,7 @@ export class InMemoryPrisma {
   vehicles: VehicleRecord[] = [];
   sales: VehicleSaleRecord[] = [];
   leads: LeadRecord[] = [];
+  leadActivities: LeadActivityRecord[] = [];
   media: MediaRecord[] = [];
   campaigns: CampaignRecord[] = [];
   campaignVehicles: CampaignVehicleRecord[] = [];
@@ -498,33 +530,82 @@ export class InMemoryPrisma {
   };
 
   lead = {
-    create: async ({ data }: { data: Omit<LeadRecord, 'id' | 'createdAt' | 'updatedAt'> }) => {
-      const lead: LeadRecord = { id: randomUUID(), ...data, createdAt: new Date(), updatedAt: new Date() };
+    create: async ({ data, include }: {
+      data: Partial<LeadRecord> & Pick<LeadRecord, 'tenantId' | 'name' | 'status'>;
+      include?: { vehicle?: { select?: Record<string, boolean> } };
+    }) => {
+      const now = new Date();
+      const lead = {
+        id: randomUUID(),
+        vehicleId: null,
+        phone: null,
+        email: null,
+        message: null,
+        source: 'DASHBOARD',
+        needsAction: true,
+        position: 0,
+        visitAt: null,
+        proposalAmount: null,
+        lostReason: null,
+        statusChangedAt: now,
+        ...data,
+        createdAt: now,
+        updatedAt: now,
+      } as LeadRecord;
       this.leads.push(lead);
-      return lead;
+      return this.withLeadRelations(lead, include);
     },
     count: async ({ where }: { where: { tenantId: string; needsAction?: boolean; status?: { notIn?: string[] } } }) =>
       this.leads.filter(lead => lead.tenantId === where.tenantId
         && (where.needsAction === undefined || lead.needsAction === where.needsAction)
         && (!where.status?.notIn || !where.status.notIn.includes(lead.status))).length,
-    findFirst: async ({ where }: { where: { id: string; tenantId: string } }) =>
-      this.leads.find(lead => lead.id === where.id && lead.tenantId === where.tenantId) ?? null,
-    findMany: async ({ where, orderBy, take, include }: {
-      where: { tenantId: string; status?: { notIn?: string[] } };
-      orderBy?: Array<{ needsAction?: 'asc' | 'desc'; createdAt?: 'asc' | 'desc' }>;
-      take?: number;
-      include?: { vehicle?: { select?: Record<string, boolean> } };
+    findFirst: async ({ where, include }: {
+      where: { id: string; tenantId: string };
+      include?: LeadInclude;
     }) => {
+      const lead = this.leads.find(item => item.id === where.id && item.tenantId === where.tenantId);
+      return lead ? this.withLeadRelations(lead, include) : null;
+    },
+    findMany: async ({ where, orderBy, take, include, select }: {
+      where: LeadWhere;
+      orderBy?: Array<Partial<Record<'needsAction' | 'createdAt' | 'position', 'asc' | 'desc'>>>;
+      take?: number;
+      include?: LeadInclude;
+      select?: Record<string, boolean>;
+    }) => {
+      const matches = (value: string | null, filter: { contains: string }) =>
+        !!value && value.toLowerCase().includes(filter.contains.toLowerCase());
+      const sorters = orderBy ?? [];
       const leads = this.leads
         .filter(lead => lead.tenantId === where.tenantId
-          && (!where.status?.notIn || !where.status.notIn.includes(lead.status)))
-        .sort((left, right) => Number(right.needsAction) - Number(left.needsAction) || right.createdAt.getTime() - left.createdAt.getTime())
+          && (where.source === undefined || lead.source === where.source)
+          && (where.vehicleId === undefined || lead.vehicleId === where.vehicleId)
+          && (where.id?.not === undefined || lead.id !== where.id.not)
+          && (!where.status
+            || (typeof where.status === 'string'
+              ? lead.status === where.status
+              : !where.status.notIn || !where.status.notIn.includes(lead.status)))
+          && (!where.OR || where.OR.some(condition =>
+            (condition.name && matches(lead.name, condition.name))
+            || (condition.email && matches(lead.email, condition.email))
+            || (condition.phone && matches(lead.phone, condition.phone)))))
+        .sort((left, right) => {
+          for (const sorter of sorters) {
+            const direction = (value: number) => (Object.values(sorter)[0] === 'desc' ? -value : value);
+            if ('needsAction' in sorter && left.needsAction !== right.needsAction) {
+              return direction(Number(left.needsAction) - Number(right.needsAction));
+            }
+            if ('position' in sorter && left.position !== right.position) {
+              return direction(left.position - right.position);
+            }
+            if ('createdAt' in sorter && left.createdAt.getTime() !== right.createdAt.getTime()) {
+              return direction(left.createdAt.getTime() - right.createdAt.getTime());
+            }
+          }
+          return 0;
+        })
         .slice(0, take ?? this.leads.length);
-      return leads.map(lead => {
-        if (!include?.vehicle || !lead.vehicleId) return { ...lead, vehicle: null };
-        const vehicle = this.vehicles.find(item => item.id === lead.vehicleId && item.tenantId === lead.tenantId);
-        return { ...lead, vehicle: vehicle ? pick(vehicle, include.vehicle.select) : null };
-      });
+      return leads.map(lead => (select ? pick(lead, select) : this.withLeadRelations(lead, include)));
     },
     update: async ({ where, data }: { where: { id: string }; data: Partial<LeadRecord> }) => {
       const index = this.leads.findIndex(lead => lead.id === where.id);
@@ -533,6 +614,40 @@ export class InMemoryPrisma {
       return this.leads[index];
     },
   };
+
+  leadActivity = {
+    create: async ({ data }: { data: Partial<LeadActivityRecord> & Pick<LeadActivityRecord, 'leadId' | 'tenantId' | 'type'> }) => {
+      const activity = {
+        id: randomUUID(),
+        userId: null,
+        fromStatus: null,
+        toStatus: null,
+        content: null,
+        ...data,
+        createdAt: new Date(),
+      } as LeadActivityRecord;
+      this.leadActivities.push(activity);
+      return activity;
+    },
+  };
+
+  private withLeadRelations(lead: LeadRecord, include?: LeadInclude) {
+    const result: Record<string, unknown> = { ...lead };
+    if (include?.vehicle) {
+      const vehicle = lead.vehicleId
+        ? this.vehicles.find(item => item.id === lead.vehicleId && item.tenantId === lead.tenantId)
+        : undefined;
+      result.vehicle = vehicle ? pick(vehicle, include.vehicle.select) : null;
+    } else if (include) {
+      result.vehicle = null;
+    }
+    if (include?.activities) {
+      result.activities = this.leadActivities
+        .filter(activity => activity.leadId === lead.id)
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
+    }
+    return result;
+  }
 
   vehicleMedia = {
     create: async ({ data }: { data: Omit<MediaRecord, 'id' | 'createdAt' | 'updatedAt'> }) => {

@@ -4,6 +4,19 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useAuth } from '@/lib/authContext';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import LeadDrawer from '@/components/leads/LeadDrawer';
+import LeadKanbanBoard from '@/components/leads/LeadKanbanBoard';
+import LeadMoveDialog from '@/components/leads/LeadMoveDialog';
+import {
+  CLOSED_STATUSES,
+  LEAD_STAGES,
+  formatCurrency,
+  formatDate,
+  getStageLabel,
+  getStage,
+  stageNeedsDetails,
+} from '@/lib/leads';
+import type { Lead, LeadStatus, MoveExtras } from '@/lib/leads';
 import {
   AlertCircle,
   ArrowDownToLine,
@@ -24,28 +37,6 @@ import {
   UsersRound,
 } from 'lucide-react';
 
-type LeadStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'PROPOSAL' | 'WON' | 'LOST';
-
-interface LeadVehicle {
-  brand: string;
-  model: string;
-  year: number;
-  price: number;
-}
-
-interface Lead {
-  id: string;
-  name: string;
-  phone: string | null;
-  email: string | null;
-  message: string | null;
-  status: LeadStatus;
-  needsAction: boolean;
-  createdAt: string;
-  source?: string;
-  vehicle: LeadVehicle | null;
-}
-
 interface VehicleOption {
   id: string;
   brand: string;
@@ -56,42 +47,40 @@ interface VehicleOption {
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-const statusOptions: Array<{ value: LeadStatus; label: string }> = [
-  { value: 'NEW', label: 'Novo' },
-  { value: 'CONTACTED', label: 'Em contato' },
-  { value: 'QUALIFIED', label: 'Qualificado' },
-  { value: 'PROPOSAL', label: 'Proposta' },
-  { value: 'WON', label: 'Ganho' },
-  { value: 'LOST', label: 'Perdido' },
-];
+const statusOptions = LEAD_STAGES;
 
-const statusStyles: Record<LeadStatus, string> = {
-  NEW: 'bg-blue-50 text-blue-800',
-  CONTACTED: 'bg-amber-50 text-amber-800',
-  QUALIFIED: 'bg-cyan-50 text-cyan-800',
-  PROPOSAL: 'bg-violet-50 text-violet-800',
-  WON: 'bg-emerald-50 text-emerald-800',
-  LOST: 'bg-[#eceef0] text-[#667085]',
-};
-
-function formatCurrency(cents: number) {
-  return (cents / 100).toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    maximumFractionDigits: 0,
-  });
+interface LeadBoardResponse {
+  columns: Array<{ leads: Lead[] }>;
 }
 
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
+const flattenBoard = (board: LeadBoardResponse) => board.columns.flatMap(column => column.leads);
 
 function getStatusLabel(status: LeadStatus) {
-  return statusOptions.find(option => option.value === status)?.label ?? status;
+  return getStageLabel(status);
+}
+
+// Applies a move locally: removes the lead and re-inserts it at `index` among the target column's cards.
+function reorderLeads(list: Lead[], id: string, status: LeadStatus, index: number, extras: MoveExtras): Lead[] {
+  const moving = list.find(item => item.id === id);
+  if (!moving) return list;
+  const updated: Lead = {
+    ...moving,
+    status,
+    needsAction: CLOSED_STATUSES.includes(status) ? false : status === 'NEW' ? true : moving.needsAction,
+    ...(extras.visitAt ? { visitAt: extras.visitAt } : {}),
+    ...(extras.proposalAmount !== undefined ? { proposalAmount: extras.proposalAmount } : {}),
+    ...(status === 'LOST' ? { lostReason: extras.lostReason } : {}),
+  };
+  const rest = list.filter(item => item.id !== id);
+  const column = rest.filter(item => item.status === status);
+  const before = column[index];
+  if (!before) {
+    const last = column[column.length - 1];
+    const at = last ? rest.indexOf(last) + 1 : rest.length;
+    return [...rest.slice(0, at), updated, ...rest.slice(at)];
+  }
+  const at = rest.indexOf(before);
+  return [...rest.slice(0, at), updated, ...rest.slice(at)];
 }
 
 export default function PropostasPage() {
@@ -107,6 +96,10 @@ export default function PropostasPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<LeadStatus | ''>('');
   const [sourceFilter, setSourceFilter] = useState('');
+  const [vehicleFilter, setVehicleFilter] = useState('');
+  const [view, setView] = useState<'kanban' | 'list'>('kanban');
+  const [pendingMove, setPendingMove] = useState<{ lead: Lead; status: LeadStatus; index: number } | null>(null);
+  const [openLeadId, setOpenLeadId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [form, setForm] = useState({ name: '', phone: '', email: '', vehicleId: '', message: '' });
   const [formMessage, setFormMessage] = useState<string | null>(null);
@@ -119,12 +112,12 @@ export default function PropostasPage() {
     const loadData = async () => {
       try {
         const [leadsResponse, vehiclesResponse] = await Promise.all([
-          authFetch(`${API_URL}/dashboard/leads?limit=100&includeClosed=true`),
+          authFetch(`${API_URL}/leads/board`),
           authFetch(`${API_URL}/vehicles?page=1&limit=100`),
         ]);
 
         if (!leadsResponse.ok) throw new Error('Não foi possível carregar os leads.');
-        const leadData = await leadsResponse.json() as Lead[];
+        const leadData = flattenBoard(await leadsResponse.json() as LeadBoardResponse);
         if (!cancelled) setLeads(leadData);
 
         if (vehiclesResponse.ok) {
@@ -154,7 +147,7 @@ export default function PropostasPage() {
     [leads]
   );
   const proposalLeads = useMemo(
-    () => leads.filter(lead => lead.status === 'PROPOSAL'),
+    () => leads.filter(lead => lead.status === 'PROPOSAL_SENT'),
     [leads]
   );
   const actionLeads = useMemo(
@@ -181,9 +174,11 @@ export default function PropostasPage() {
           .includes(normalizedSearch);
       const matchesStatus = !statusFilter || lead.status === statusFilter;
       const matchesSource = !sourceFilter || lead.source === sourceFilter;
-      return matchesSearch && matchesStatus && matchesSource;
+      const matchesVehicle = !vehicleFilter || lead.vehicleId === vehicleFilter;
+      return matchesSearch && matchesStatus && matchesSource && matchesVehicle;
     });
-  }, [leads, search, sourceFilter, statusFilter]);
+  }, [leads, search, sourceFilter, statusFilter, vehicleFilter]);
+  const hasActiveFilters = Boolean(search.trim() || sourceFilter || vehicleFilter || statusFilter);
 
   const pageCount = Math.max(1, Math.ceil(filteredLeads.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -195,9 +190,9 @@ export default function PropostasPage() {
     setRefreshing(true);
     setError(null);
     try {
-      const response = await authFetch(`${API_URL}/dashboard/leads?limit=100&includeClosed=true`);
+      const response = await authFetch(`${API_URL}/leads/board`);
       if (!response.ok) throw new Error('Não foi possível atualizar os leads.');
-      setLeads(await response.json() as Lead[]);
+      setLeads(flattenBoard(await response.json() as LeadBoardResponse));
     } catch (cause: unknown) {
       setError(cause instanceof Error ? cause.message : 'Erro ao atualizar os leads.');
     } finally {
@@ -211,7 +206,7 @@ export default function PropostasPage() {
     setError(null);
     setFormMessage(null);
     try {
-      const response = await authFetch(`${API_URL}/dashboard/leads`, {
+      const response = await authFetch(`${API_URL}/leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -227,7 +222,7 @@ export default function PropostasPage() {
         const message = Array.isArray(result.message) ? result.message.join('; ') : result.message;
         throw new Error(message || 'Não foi possível registrar o lead.');
       }
-      setLeads(current => [result as Lead, ...current.filter(lead => lead.id !== result.id)].slice(0, 100));
+      setLeads(current => [result as Lead, ...current.filter(lead => lead.id !== result.id)]);
       setForm({ name: '', phone: '', email: '', vehicleId: '', message: '' });
       setPage(1);
       setFormMessage('Lead registrado e adicionado à fila de atendimento.');
@@ -238,34 +233,50 @@ export default function PropostasPage() {
     }
   };
 
-  const handleStatusChange = async (lead: Lead, status: LeadStatus) => {
-    if (lead.status === status) return;
+  const performMove = async (lead: Lead, status: LeadStatus, index: number, extras: MoveExtras = {}) => {
+    const snapshot = leads;
     setUpdatingLeadId(lead.id);
     setError(null);
+    setLeads(current => reorderLeads(current, lead.id, status, index, extras));
     try {
-      const response = await authFetch(`${API_URL}/dashboard/leads/${lead.id}`, {
+      const response = await authFetch(`${API_URL}/leads/${lead.id}/move`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status,
-          needsAction: status === 'NEW',
-        }),
+        body: JSON.stringify({ status, position: index, ...extras }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || 'Não foi possível atualizar a etapa.');
-      setLeads(current => current.map(item => item.id === lead.id ? result as Lead : item));
+      if (!response.ok) {
+        const message = Array.isArray(result.message) ? result.message.join('; ') : result.message;
+        throw new Error(message || 'Não foi possível mover o lead.');
+      }
+      setLeads(current => current.map(item => item.id === lead.id ? { ...item, ...(result as Lead) } : item));
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : 'Erro ao atualizar a etapa.');
+      setLeads(snapshot);
+      setError(cause instanceof Error ? cause.message : 'Erro ao mover o lead.');
     } finally {
       setUpdatingLeadId(null);
     }
+  };
+
+  const requestMove = (lead: Lead, status: LeadStatus, index = 0) => {
+    // With filters on, the visible column is a subset, so its indexes don't map to the real order.
+    const safeIndex = hasActiveFilters ? 0 : index;
+    if (lead.status === status) {
+      if (view === 'kanban') void performMove(lead, status, safeIndex);
+      return;
+    }
+    if (stageNeedsDetails(lead, status)) {
+      setPendingMove({ lead, status, index: safeIndex });
+      return;
+    }
+    void performMove(lead, status, safeIndex);
   };
 
   const handleActionToggle = async (lead: Lead) => {
     setUpdatingLeadId(lead.id);
     setError(null);
     try {
-      const response = await authFetch(`${API_URL}/dashboard/leads/${lead.id}`, {
+      const response = await authFetch(`${API_URL}/leads/${lead.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ needsAction: !lead.needsAction }),
@@ -307,6 +318,7 @@ export default function PropostasPage() {
     setSearch('');
     setStatusFilter('');
     setSourceFilter('');
+    setVehicleFilter('');
     setPage(1);
   };
 
@@ -468,7 +480,7 @@ export default function PropostasPage() {
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#7a8492]" />
                 <input value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar cliente, contato ou veículo" aria-label="Buscar leads" className="h-9 w-full rounded-lg border border-transparent bg-[#f2f4f6] pl-9 pr-3 text-xs text-[#191c1e] outline-none transition focus:border-[#dc2626]/30 focus:ring-2 focus:ring-[#dc2626]/10" />
               </label>
-              <label className="relative">
+              <label className={`relative ${view === 'kanban' ? 'hidden' : ''}`}>
                 <select aria-label="Filtrar por etapa" value={statusFilter} onChange={event => { setStatusFilter(event.target.value as LeadStatus | ''); setPage(1); }} className="h-9 appearance-none rounded-lg bg-[#f2f4f6] py-0 pl-3 pr-8 text-xs font-semibold text-[#343a46] outline-none">
                   <option value="">Etapa: Todas</option>
                   {statusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -482,12 +494,33 @@ export default function PropostasPage() {
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#667085]" />
               </label>
+              <label className="relative">
+                <select aria-label="Filtrar por veículo" value={vehicleFilter} onChange={event => { setVehicleFilter(event.target.value); setPage(1); }} className="h-9 max-w-40 appearance-none rounded-lg bg-[#f2f4f6] py-0 pl-3 pr-8 text-xs font-semibold text-[#343a46] outline-none">
+                  <option value="">Veículo: Todos</option>
+                  {vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} {vehicle.year}</option>)}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#667085]" />
+              </label>
               <button type="button" onClick={clearFilters} title="Limpar filtros" aria-label="Limpar filtros" className="grid size-9 place-items-center rounded-lg bg-[#f2f4f6] text-[#59637b] transition hover:bg-[#e6e8ea]"><FilterX className="size-4" /></button>
+              <div role="group" aria-label="Modo de visualização" className="flex rounded-lg bg-[#f2f4f6] p-0.5 text-xs font-semibold">
+                {(['kanban', 'list'] as const).map(mode => (
+                  <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)} className={`h-8 rounded-md px-3 transition ${view === mode ? 'bg-white text-[#191c1e] shadow-sm' : 'text-[#667085]'}`}>
+                    {mode === 'kanban' ? 'Kanban' : 'Lista'}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           {loading ? (
             <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-[#667085]"><LoaderCircle className="size-5 animate-spin text-[#b70011]" /> Carregando leads...</div>
+          ) : view === 'kanban' ? (
+            <LeadKanbanBoard
+              leads={filteredLeads}
+              busyLeadId={updatingLeadId}
+              onMove={requestMove}
+              onOpen={lead => setOpenLeadId(lead.id)}
+            />
           ) : (
             <>
               <div className="w-full overflow-x-auto">
@@ -524,7 +557,7 @@ export default function PropostasPage() {
                           {lead.message && <p title={lead.message} className="mt-1 max-w-52 truncate text-[10px] text-[#667085]">{lead.message}</p>}
                         </td>
                         <td className="px-4 py-4">
-                          <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ${statusStyles[lead.status]}`}>{getStatusLabel(lead.status)}</span>
+                          <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold ${getStage(lead.status).badge}`}>{getStatusLabel(lead.status)}</span>
                         </td>
                         <td className="px-4 py-4">
                           <button type="button" disabled={updatingLeadId === lead.id || lead.status === 'WON' || lead.status === 'LOST'} onClick={() => void handleActionToggle(lead)} className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${lead.needsAction ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}>
@@ -538,7 +571,7 @@ export default function PropostasPage() {
                         </td>
                         <td className="px-4 py-4 text-right">
                           <label className="relative inline-flex items-center">
-                            <select aria-label={`Alterar etapa de ${lead.name}`} disabled={updatingLeadId === lead.id} value={lead.status} onChange={event => void handleStatusChange(lead, event.target.value as LeadStatus)} className="h-8 appearance-none rounded-md border border-[#e0e3e5] bg-white py-0 pl-2.5 pr-7 text-[10px] font-semibold text-[#343a46] outline-none transition hover:bg-[#f7f9fb] disabled:opacity-60">
+                            <select aria-label={`Alterar etapa de ${lead.name}`} disabled={updatingLeadId === lead.id} value={lead.status} onChange={event => requestMove(lead, event.target.value as LeadStatus)} className="h-8 appearance-none rounded-md border border-[#e0e3e5] bg-white py-0 pl-2.5 pr-7 text-[10px] font-semibold text-[#343a46] outline-none transition hover:bg-[#f7f9fb] disabled:opacity-60">
                               {statusOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                             </select>
                             {updatingLeadId === lead.id ? <LoaderCircle className="pointer-events-none absolute right-2 size-3 animate-spin text-[#b70011]" /> : <ChevronDown className="pointer-events-none absolute right-2 size-3 text-[#667085]" />}
@@ -576,8 +609,8 @@ export default function PropostasPage() {
         <section aria-label="Etapas do atendimento" className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {[
             { number: '01', title: 'Entrada e triagem', detail: `${leads.filter(lead => lead.status === 'NEW').length} leads aguardam primeiro contato.`, tone: 'bg-blue-100 text-blue-800' },
-            { number: '02', title: 'Qualificação e proposta', detail: `${leads.filter(lead => lead.status === 'QUALIFIED' || lead.status === 'PROPOSAL').length} negociações estão qualificadas ou em proposta.`, tone: 'bg-amber-100 text-amber-800' },
-            { number: '03', title: 'Fechamento', detail: `${wonLeads.length} leads marcados como ganhos.`, tone: 'bg-emerald-100 text-emerald-800' },
+            { number: '02', title: 'Negociação e proposta', detail: `${leads.filter(lead => ['NEGOTIATING', 'VISIT_SCHEDULED', 'PROPOSAL_SENT'].includes(lead.status)).length} negociações em andamento, visita ou proposta.`, tone: 'bg-amber-100 text-amber-800' },
+            { number: '03', title: 'Fechamento', detail: `${wonLeads.length} vendas realizadas.`, tone: 'bg-emerald-100 text-emerald-800' },
           ].map(item => (
             <article key={item.number} className="flex items-start gap-3 rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
               <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-[10px] font-extrabold ${item.tone}`}>{item.number}</span>
@@ -589,6 +622,20 @@ export default function PropostasPage() {
           ))}
         </section>
       </div>
+
+      {pendingMove && (
+        <LeadMoveDialog
+          lead={pendingMove.lead}
+          target={pendingMove.status}
+          onCancel={() => setPendingMove(null)}
+          onConfirm={async extras => {
+            const { lead, status, index } = pendingMove;
+            setPendingMove(null);
+            await performMove(lead, status, index, extras);
+          }}
+        />
+      )}
+      {openLeadId && <LeadDrawer leadId={openLeadId} onClose={() => setOpenLeadId(null)} />}
     </DashboardLayout>
   );
 }

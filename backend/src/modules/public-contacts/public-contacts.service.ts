@@ -69,6 +69,7 @@ export class PublicContactsService {
         source: 'WEBSITE_CONTACT',
         status: LeadStatus.NEW,
         needsAction: true,
+        position: -Date.now(),
       } satisfies Prisma.LeadUncheckedCreateInput,
       select: { id: true },
     });

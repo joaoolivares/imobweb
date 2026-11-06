@@ -55,7 +55,7 @@ async function fetchDashboardData(
   };
 }
 
-type LeadStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'PROPOSAL' | 'WON' | 'LOST';
+type LeadStatus = 'NEW' | 'FIRST_CONTACT' | 'NEGOTIATING' | 'VISIT_SCHEDULED' | 'PROPOSAL_SENT' | 'WON' | 'LOST';
 
 interface DashboardOverviewData {
   stock: { total: number; available: number; preparing: number; reserved: number };
@@ -397,7 +397,7 @@ export function DashboardOverview() {
       const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/dashboard/leads/${lead.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'CONTACTED', needsAction: false }),
+        body: JSON.stringify({ status: 'FIRST_CONTACT', needsAction: false }),
       });
       if (!response.ok) throw new Error('Não foi possível atualizar o lead.');
       await refreshDashboardData();
@@ -665,7 +665,7 @@ export function DashboardOverview() {
 
             {recentLeads.length ? <div className="space-y-2.5">{recentLeads.map(lead => (
               <article key={lead.id} className="rounded-lg bg-[#f4f6f8] p-3 transition hover:bg-[#eef1f4]">
-                <div className="flex items-start justify-between gap-2"><span className="text-xs font-semibold text-[#191c1e]">{lead.name}</span><span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${lead.needsAction ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}`}>{lead.needsAction ? 'Ação rápida' : lead.status === 'PROPOSAL' ? 'Proposta' : 'Em contato'}</span></div>
+                <div className="flex items-start justify-between gap-2"><span className="text-xs font-semibold text-[#191c1e]">{lead.name}</span><span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${lead.needsAction ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}`}>{lead.needsAction ? 'Ação rápida' : lead.status === 'PROPOSAL_SENT' ? 'Proposta' : 'Em contato'}</span></div>
                 <p className="mt-1 text-[11px] text-[#59637b]">{lead.vehicle ? `${lead.vehicle.brand} ${lead.vehicle.model} ${lead.vehicle.year}` : lead.message || 'Interesse não informado'}</p>
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#e2e6ea] pt-2 text-[10px] text-[#667085]"><span>{lead.phone || lead.email || 'Sem contato cadastrado'}</span><span className="shrink-0">{new Date(lead.createdAt).toLocaleDateString('pt-BR')}</span></div>
                 {lead.needsAction && <button type="button" onClick={() => void handleLeadContacted(lead)} className="mt-2 text-[10px] font-semibold text-[#b70011] hover:underline">Marcar contato realizado</button>}

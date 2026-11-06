@@ -2,7 +2,7 @@ import { ConflictException, Inject, Injectable, NotFoundException } from '@nestj
 import { CampaignStatus, LeadStatus, VehicleStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { StorageProvider, STORAGE_PROVIDER } from '../media/storage-provider';
-import { CreateLeadDto, CreateSaleDto, UpdateLeadDto } from './dashboard.dto';
+import { CreateSaleDto } from './dashboard.dto';
 
 const CLOSED_LEAD_STATUSES = [LeadStatus.WON, LeadStatus.LOST];
 export type SalesChartRange = 'daily' | 'weekly' | 'monthly' | 'quarterly';
@@ -229,39 +229,6 @@ export class DashboardService {
       currentSalesCount: current.reduce((sum, bucket) => sum + bucket.salesCount, 0),
       previousSalesCount: previous.reduce((sum, bucket) => sum + bucket.salesCount, 0),
     };
-  }
-
-  async listRecentLeads(tenantId: string, limit = 8, includeClosed = false) {
-    return this.prisma.lead.findMany({
-      where: {
-        tenantId,
-        ...(includeClosed ? {} : { status: { notIn: CLOSED_LEAD_STATUSES } }),
-      },
-      orderBy: [{ needsAction: 'desc' }, { createdAt: 'desc' }],
-      take: Math.min(Math.max(limit, 1), 100),
-      include: { vehicle: { select: { brand: true, model: true, year: true, price: true } } },
-    });
-  }
-
-  async createLead(tenantId: string, dto: CreateLeadDto) {
-    if (dto.vehicleId) await this.ensureVehicle(tenantId, dto.vehicleId);
-    return this.prisma.lead.create({
-      data: { ...dto, tenantId, source: 'DASHBOARD', status: LeadStatus.NEW, needsAction: true },
-      include: { vehicle: { select: { brand: true, model: true, year: true, price: true } } },
-    });
-  }
-
-  async updateLead(tenantId: string, id: string, dto: UpdateLeadDto) {
-    const lead = await this.prisma.lead.findFirst({ where: { id, tenantId } });
-    if (!lead) throw new NotFoundException(`Lead with ID ${id} not found`);
-    const needsAction = (dto.status === LeadStatus.WON || dto.status === LeadStatus.LOST)
-      ? false
-      : dto.needsAction;
-    return this.prisma.lead.update({
-      where: { id },
-      data: { ...dto, ...(needsAction !== undefined ? { needsAction } : {}) },
-      include: { vehicle: { select: { brand: true, model: true, year: true, price: true } } },
-    });
   }
 
   async recordSale(tenantId: string, dto: CreateSaleDto) {

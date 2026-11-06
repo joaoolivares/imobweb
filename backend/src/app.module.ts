@@ -13,6 +13,7 @@ import { QrCodeModule } from './modules/qrcode/qrcode.module';
 import { MarketplacesModule } from './modules/marketplaces/marketplaces.module';
 import { TenantSettingsModule } from './modules/tenant-settings/tenant-settings.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { LeadsModule } from './modules/leads/leads.module';
 import { PublicContactsModule } from './modules/public-contacts/public-contacts.module';
 
 @Module({
@@ -34,6 +35,7 @@ import { PublicContactsModule } from './modules/public-contacts/public-contacts.
     TenantSettingsModule,
     PublicVehiclesModule,
     DashboardModule,
+    LeadsModule,
     PublicContactsModule,
   ],
 })

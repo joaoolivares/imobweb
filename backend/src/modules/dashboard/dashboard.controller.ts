@@ -6,7 +6,9 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Role } from '../users/roles.enum';
 import { Roles } from '../users/roles.decorator';
 import { RolesGuard } from '../users/roles.guard';
-import { CreateLeadDto, CreateSaleDto, UpdateLeadDto } from './dashboard.dto';
+import { LeadsService } from '../leads/leads.service';
+import { CreateLeadDto, UpdateLeadDto } from '../leads/leads.dto';
+import { CreateSaleDto } from './dashboard.dto';
 import { DashboardService, SalesChartRange } from './dashboard.service';
 
 @ApiTags('dashboard')
@@ -14,7 +16,10 @@ import { DashboardService, SalesChartRange } from './dashboard.service';
 @Controller('dashboard')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class DashboardController {
-  constructor(private readonly dashboardService: DashboardService) {}
+  constructor(
+    private readonly dashboardService: DashboardService,
+    private readonly leadsService: LeadsService
+  ) {}
 
   @Get('overview')
   @Roles(Role.OWNER, Role.ADMIN, Role.MANAGER, Role.SELLER)
@@ -47,13 +52,13 @@ export class DashboardController {
     const pageSize = Number.isFinite(parsedLimit) && parsedLimit > 0
       ? Math.min(Math.floor(parsedLimit), 100)
       : undefined;
-    return this.dashboardService.listRecentLeads(user.tenantId, pageSize, includeClosed === 'true');
+    return this.leadsService.listRecent(user.tenantId, pageSize, includeClosed === 'true');
   }
 
   @Post('leads')
   @Roles(Role.OWNER, Role.ADMIN, Role.MANAGER, Role.SELLER)
   createLead(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateLeadDto) {
-    return this.dashboardService.createLead(user.tenantId, dto);
+    return this.leadsService.create(user.tenantId, dto);
   }
 
   @Patch('leads/:id')
@@ -63,7 +68,7 @@ export class DashboardController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateLeadDto
   ) {
-    return this.dashboardService.updateLead(user.tenantId, id, dto);
+    return this.leadsService.update(user, id, dto);
   }
 
   @Post('sales')
