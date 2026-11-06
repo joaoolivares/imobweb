@@ -1,9 +1,12 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreateCampaignDto } from './dto/create-campaign.dto';
 import { UpdateCampaignDto } from './dto/update-campaign.dto';
 import { CampaignResponseDto } from './dto/campaign.response.dto';
+import { STORAGE_PROVIDER, StorageProvider } from '../media/storage-provider';
+import { campaignCoverKey, campaignCoverUrl } from './campaign-cover';
 
 type CampaignWithVehiclesAndBlocks = Prisma.CampaignGetPayload<{
   include: {
@@ -14,7 +17,57 @@ type CampaignWithVehiclesAndBlocks = Prisma.CampaignGetPayload<{
 
 @Injectable()
 export class CampaignsService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(CampaignsService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    @Inject(STORAGE_PROVIDER) private storage: StorageProvider
+  ) {}
+
+  async uploadCover(tenantId: string, id: string, file: Express.Multer.File) {
+    const existing = await this.findCampaign(tenantId, id);
+    const extensions: Record<string, string> = {
+      'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif',
+    };
+    const uploaded = await this.storage.upload({
+      key: `tenants/${tenantId}/campaigns/${id}/${randomUUID()}.${extensions[file.mimetype]}`,
+      body: file.buffer,
+      contentType: file.mimetype,
+    });
+    let updated: CampaignResponseDto;
+    try {
+      updated = await this.update(tenantId, id, { coverImage: uploaded.url });
+    } catch (error) {
+      await this.deleteCoverKey(uploaded.key);
+      throw error;
+    }
+    await this.deleteCoverAsset(tenantId, id, existing.coverImage);
+    return updated;
+  }
+
+  async removeCover(tenantId: string, id: string) {
+    const existing = await this.findCampaign(tenantId, id);
+    const campaign = await this.prisma.campaign.update({
+      where: { id_tenantId: { id, tenantId } },
+      data: { coverImage: null },
+      include: { vehicles: { include: { vehicle: true } }, blocks: true },
+    });
+    await this.deleteCoverAsset(tenantId, id, existing.coverImage);
+    return this.toResponse(campaign);
+  }
+
+  private async deleteCoverAsset(tenantId: string, id: string, url: string | null) {
+    const key = campaignCoverKey(tenantId, id, url);
+    if (key) await this.deleteCoverKey(key);
+  }
+
+  private async deleteCoverKey(key: string) {
+    try {
+      await this.storage.delete(key);
+    } catch (error) {
+      this.logger.warn(`Could not delete campaign image ${key}: ${String(error)}`);
+    }
+  }
 
   async findAll(tenantId: string): Promise<CampaignResponseDto[]> {
     const campaigns = await this.prisma.campaign.findMany({
@@ -25,7 +78,7 @@ export class CampaignsService {
       },
       orderBy: { startAt: 'desc' },
     });
-    return campaigns.map(campaign => this.toResponse(campaign));
+    return Promise.all(campaigns.map(campaign => this.toResponse(campaign)));
   }
 
   async findOne(tenantId: string, id: string): Promise<CampaignResponseDto> {
@@ -207,7 +260,8 @@ export class CampaignsService {
   }
 
   async remove(tenantId: string, id: string): Promise<CampaignResponseDto> {
-    await this.findCampaign(tenantId, id);
+    const existing = await this.findCampaign(tenantId, id);
+    const response = await this.toResponse(existing);
     const campaign = await this.prisma.campaign.delete({
       where: { id_tenantId: { id, tenantId } },
       include: {
@@ -215,7 +269,8 @@ export class CampaignsService {
         blocks: true,
       },
     });
-    return this.toResponse(campaign);
+    await this.deleteCoverAsset(tenantId, id, campaign.coverImage);
+    return response;
   }
 
   async addVehicle(tenantId: string, campaignId: string, vehicleId: string): Promise<void> {
@@ -274,7 +329,7 @@ export class CampaignsService {
     if (startAt >= endAt) throw new ConflictException('Campaign endAt must be after startAt');
   }
 
-  private toResponse(campaign: CampaignWithVehiclesAndBlocks): CampaignResponseDto {
+  private async toResponse(campaign: CampaignWithVehiclesAndBlocks): Promise<CampaignResponseDto> {
     return {
       id: campaign.id,
       tenantId: campaign.tenantId,
@@ -284,7 +339,7 @@ export class CampaignsService {
       startAt: campaign.startAt,
       endAt: campaign.endAt,
       status: campaign.status,
-      coverImage: campaign.coverImage,
+      coverImage: await campaignCoverUrl(this.storage, campaign.tenantId, campaign.id, campaign.coverImage),
       createdAt: campaign.createdAt,
       updatedAt: campaign.updatedAt,
       vehicles: campaign.vehicles.map(item => ({

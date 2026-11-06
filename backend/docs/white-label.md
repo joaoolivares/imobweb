@@ -10,7 +10,13 @@ Somente `OWNER` e `ADMIN` podem consultar ou alterar a configuracao:
 ```text
 GET   /tenant/settings
 PATCH /tenant/settings
+POST   /tenant/settings/hero-image
+DELETE /tenant/settings/hero-image
 ```
+
+O upload da imagem de destaque usa `multipart/form-data` com o campo `file` e
+limite de 2 MB. A imagem aparece nas vitrines showroom e Onyx; sem ela, a
+vitrine usa a foto do primeiro veiculo disponivel.
 
 Somente `OWNER` pode excluir a revenda autenticada. A operacao remove os dados
 da revenda, incluindo veiculos, vendas, leads, campanhas e imagens, e retorna

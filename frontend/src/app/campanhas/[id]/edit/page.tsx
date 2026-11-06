@@ -6,6 +6,7 @@ import type { FormEvent } from 'react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/authContext';
+import { CampaignCoverUpload } from '@/components/campaigns/CampaignCoverUpload';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -16,7 +17,6 @@ import {
   Clock3,
   ImagePlus,
   Info,
-  Link2,
   LoaderCircle,
   Megaphone,
   Save,
@@ -56,6 +56,7 @@ export default function EditCampaignPage() {
     coverImage: '',
   });
   const [saving, setSaving] = useState(false);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [initialLoad, setInitialLoad] = useState(true);
@@ -129,13 +130,22 @@ export default function EditCampaignPage() {
           startAt: new Date(`${formData.startAt}T12:00:00`).toISOString(),
           endAt: new Date(`${formData.endAt}T12:00:00`).toISOString(),
           status: formData.status,
-          coverImage: formData.coverImage.trim() || null,
         }),
       });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.message || 'Failed to update campaign');
+      }
+
+      if (coverFile || (!formData.coverImage && campaign?.coverImage)) {
+        const body = coverFile ? new FormData() : undefined;
+        if (coverFile) body?.append('file', coverFile);
+        const coverResponse = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/campaigns/${id}/cover`, {
+          method: coverFile ? 'POST' : 'DELETE',
+          body,
+        });
+        if (!coverResponse.ok) throw new Error('Campanha salva, mas não foi possível atualizar a capa. Tente novamente.');
       }
 
       setSuccess('Campanha atualizada com sucesso.');
@@ -266,14 +276,7 @@ export default function EditCampaignPage() {
 
               <section className="flex flex-col gap-4 rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-6">
                 <div className="flex items-center justify-between gap-3 border-b border-[#eef0f2] pb-3"><h2 className="flex items-center gap-2 [font-family:'Space_Grotesk',sans-serif] text-lg font-semibold text-[#191c1e]"><ImagePlus className="size-5 text-[#b70011]" /> Capa e identidade visual</h2><span className="text-[10px] text-[#667085]">Imagem principal</span></div>
-                <div className="space-y-1.5">
-                  <label htmlFor="campaign-cover" className="text-xs font-semibold text-[#343a46]">URL da imagem de capa</label>
-                  <span className="relative block"><Link2 className="absolute left-3 top-3 size-4 text-[#667085]" /><input id="campaign-cover" type="url" value={formData.coverImage} onChange={event => handleChange('coverImage', event.target.value)} placeholder="https://exemplo.com/banner.jpg" className="h-11 w-full rounded-lg border border-[#e0e3e5] py-2 pl-10 pr-3 text-sm outline-none focus:border-[#b70011] focus:ring-2 focus:ring-[#b70011]/10" /></span>
-                  <p className="text-[10px] leading-4 text-[#667085]">Informe uma imagem pública para destacar a campanha na vitrine.</p>
-                </div>
-                <div className="relative flex aspect-[2.1/1] min-h-32 items-center justify-center overflow-hidden rounded-lg bg-[#f2f4f6]" style={formData.coverImage ? { backgroundImage: `linear-gradient(to top,rgba(0,0,0,.45),rgba(0,0,0,.04)),url("${formData.coverImage}")`, backgroundPosition: 'center', backgroundSize: 'cover' } : undefined}>
-                  <div className="flex flex-col items-center gap-2 rounded-lg bg-white/90 px-4 py-3 text-center text-[#667085] backdrop-blur-sm"><ImagePlus className="size-6 text-[#b70011]" /><span className="text-xs font-semibold">{formData.coverImage ? 'Prévia da capa' : 'Adicione uma URL para visualizar a capa'}</span></div>
-                </div>
+                <CampaignCoverUpload value={formData.coverImage} disabled={saving} onError={setError} onChange={(file, preview) => { setCoverFile(file); handleChange('coverImage', preview); setError(null); }} />
               </section>
             </div>
 

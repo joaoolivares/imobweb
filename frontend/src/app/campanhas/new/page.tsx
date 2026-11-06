@@ -11,10 +11,8 @@ import {
   CheckCircle2,
   ChevronRight,
   CircleHelp,
-  CloudUpload,
   Eye,
   ImagePlus,
-  Link2,
   Megaphone,
   Search,
   Share2,
@@ -25,6 +23,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/authContext';
 import { formatPrice } from '@/lib/utils';
+import { CampaignCoverUpload } from '@/components/campaigns/CampaignCoverUpload';
 
 type CampaignStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
@@ -67,6 +66,8 @@ export default function NewCampaignPage() {
   const [vehiclesLoading, setVehiclesLoading] = useState(true);
   const [vehicleError, setVehicleError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -117,11 +118,11 @@ export default function NewCampaignPage() {
 
     setLoading(true);
     try {
-      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/campaigns`, {
-        method: 'POST',
+      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/campaigns${createdId ? `/${createdId}` : ''}`, {
+        method: createdId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...formData,
+          description: formData.description,
           name: formData.name.trim(),
           startAt: new Date(`${formData.startAt}T12:00:00`).toISOString(),
           endAt: new Date(`${formData.endAt}T12:00:00`).toISOString(),
@@ -134,6 +135,13 @@ export default function NewCampaignPage() {
         throw new Error(result.message || 'Não foi possível criar a campanha.');
       }
       const campaign = await response.json() as { id: string };
+      setCreatedId(campaign.id);
+      if (coverFile) {
+        const body = new FormData();
+        body.append('file', coverFile);
+        const upload = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/campaigns/${campaign.id}/cover`, { method: 'POST', body });
+        if (!upload.ok) throw new Error('Campanha salva, mas não foi possível enviar a capa. Tente salvar novamente.');
+      }
       setSuccess(status === 'DRAFT' ? 'Rascunho salvo.' : 'Campanha criada com sucesso!');
       window.setTimeout(() => router.push(`/campanhas/${campaign.id}`), 900);
     } catch (err: unknown) {
@@ -217,8 +225,7 @@ export default function NewCampaignPage() {
 
               <section className="flex flex-col gap-4 rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-6">
                 <div className="flex items-center justify-between gap-3 border-b border-[#eef0f2] pb-3"><h2 className="flex items-center gap-2 [font-family:'Space_Grotesk',sans-serif] text-lg font-semibold text-[#191c1e]"><ImagePlus className="size-5 text-[#b70011]" /> Capa e identidade visual</h2><span className="text-[10px] text-[#667085]">Imagem principal</span></div>
-                <div className="space-y-1.5"><label htmlFor="campaign-cover" className="text-xs font-semibold text-[#343a46]">URL da imagem de capa</label><div className="relative"><Link2 className="absolute left-3 top-3 size-4 text-[#667085]" /><input id="campaign-cover" type="url" value={formData.coverImage} onChange={event => handleChange('coverImage', event.target.value)} placeholder="https://exemplo.com/banner.jpg" className="h-11 w-full rounded-lg border border-[#e0e3e5] py-2 pl-10 pr-3 text-sm outline-none focus:border-[#b70011] focus:ring-2 focus:ring-[#b70011]/10" /></div><p className="text-[10px] leading-4 text-[#667085]">A API recebe uma URL pública; upload de arquivo será conectado depois.</p></div>
-                <div className="relative flex aspect-[2.1/1] min-h-32 items-center justify-center overflow-hidden rounded-lg bg-[#f2f4f6]" style={formData.coverImage ? { backgroundImage: `url("${formData.coverImage}")`, backgroundPosition: 'center', backgroundSize: 'cover' } : undefined}><div className="flex flex-col items-center gap-2 rounded-lg bg-white/90 px-4 py-3 text-center text-[#667085] backdrop-blur-sm"><CloudUpload className="size-6 text-[#b70011]" /><span className="text-xs font-semibold">{formData.coverImage ? 'Prévia da capa' : 'Adicione uma URL para visualizar a capa'}</span></div></div>
+                <CampaignCoverUpload value={formData.coverImage} disabled={loading} onError={setError} onChange={(file, preview) => { setCoverFile(file); handleChange('coverImage', preview); setError(null); }} />
               </section>
 
               <section className="flex flex-col gap-4 rounded-xl border border-[#e0e3e5] bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-6">

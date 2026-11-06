@@ -117,6 +117,56 @@ describe('Campaigns (e2e)', () => {
     expect(response.body).not.toHaveProperty('tenantId');
   });
 
+  it('uploads, replaces and removes a tenant-owned campaign cover', async () => {
+      const deleteSpy = jest.spyOn(storage, 'delete');
+      const first = await request(app.getHttpServer())
+        .post(`/campaigns/${campaignId}/cover`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .attach('file', Buffer.from('first image'), { filename: 'cover.png', contentType: 'image/png' })
+        .expect(201);
+      expect(first.body.coverImage).toContain(`/campaigns/${campaignId}/`);
+      const publicCampaign = await request(app.getHttpServer())
+        .get(`/public/campaigns/${campaignSlug}`)
+        .expect(200);
+      expect(publicCampaign.body.coverImage).toBe(first.body.coverImage);
+
+      await request(app.getHttpServer())
+        .post(`/campaigns/${campaignId}/cover`)
+        .set('Authorization', `Bearer ${otherOwnerToken}`)
+        .attach('file', Buffer.from('image'), { filename: 'cover.png', contentType: 'image/png' })
+        .expect(404);
+      await request(app.getHttpServer())
+        .post(`/campaigns/${campaignId}/cover`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .attach('file', Buffer.from('text'), { filename: 'cover.txt', contentType: 'text/plain' })
+        .expect(400);
+      await request(app.getHttpServer())
+        .post(`/campaigns/${campaignId}/cover`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .attach('file', Buffer.alloc(2 * 1024 * 1024 + 1), { filename: 'large.png', contentType: 'image/png' })
+        .expect(413);
+      await request(app.getHttpServer())
+        .delete(`/campaigns/${campaignId}/cover`)
+        .set('Authorization', `Bearer ${otherOwnerToken}`)
+        .expect(404);
+
+      const second = await request(app.getHttpServer())
+        .post(`/campaigns/${campaignId}/cover`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .attach('file', Buffer.from('second image'), { filename: 'cover.jpg', contentType: 'image/jpeg' })
+        .expect(201);
+      expect(second.body.coverImage).not.toBe(first.body.coverImage);
+      expect(deleteSpy).toHaveBeenCalledWith(first.body.coverImage.replace('https://storage/', ''));
+
+      const removed = await request(app.getHttpServer())
+        .delete(`/campaigns/${campaignId}/cover`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+      expect(removed.body.coverImage).toBeNull();
+      expect(deleteSpy).toHaveBeenCalledWith(second.body.coverImage.replace('https://storage/', ''));
+      deleteSpy.mockRestore();
+    });
+
   it('isolates campaigns by tenant', async () => {
     await request(app.getHttpServer())
       .get(`/campaigns/${campaignId}`)

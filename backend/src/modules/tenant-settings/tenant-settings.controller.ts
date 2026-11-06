@@ -122,6 +122,28 @@ export class TenantSettingsController {
     return this.service.removeBrandingAsset(user.tenantId, 'logo');
   }
 
+  @Post('tenant/settings/hero-image')
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER, Role.ADMIN)
+  @UseInterceptors(FileInterceptor('file', brandingUpload))
+  uploadHeroImage(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: Express.Multer.File
+  ): Promise<TenantSettingsResponseDto> {
+    if (!file) throw new BadRequestException('A valid image file is required');
+    return this.service.uploadBrandingAsset(user.tenantId, 'hero-image', file);
+  }
+
+  @Delete('tenant/settings/hero-image')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.OWNER, Role.ADMIN)
+  removeHeroImage(@CurrentUser() user: AuthenticatedUser): Promise<TenantSettingsResponseDto> {
+    return this.service.removeBrandingAsset(user.tenantId, 'hero-image');
+  }
+
   @Delete('tenant/settings/favicon')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)

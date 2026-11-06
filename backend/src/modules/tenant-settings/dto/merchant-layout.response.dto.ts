@@ -1,6 +1,7 @@
 export interface MerchantLayoutBrandingDto {
   logoUrl: string | null;
   faviconUrl: string | null;
+  heroImageUrl: string | null;
   colors: {
     primary: string | null;
     secondary: string | null;

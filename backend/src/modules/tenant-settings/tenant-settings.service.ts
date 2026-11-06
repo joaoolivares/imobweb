@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { basename, join } from 'node:path';
 import { unlink } from 'node:fs/promises';
 import { STORAGE_PROVIDER, StorageProvider } from '../media/storage-provider';
@@ -12,6 +12,7 @@ import {
   MerchantLayoutResponseDto,
   MerchantStorefrontContentDto,
 } from './dto/merchant-layout.response.dto';
+import { campaignCoverKey } from '../campaigns/campaign-cover';
 
 function mapStorefrontContent(value: unknown): MerchantStorefrontContentDto {
   const content =
@@ -50,6 +51,7 @@ function sanitizeStorefrontContent(content: object): Record<string, string> {
 
 @Injectable()
 export class TenantSettingsService {
+  private readonly logger = new Logger(TenantSettingsService.name);
   constructor(
     private prisma: PrismaService,
     @Inject(STORAGE_PROVIDER) private storage: StorageProvider
@@ -61,7 +63,7 @@ export class TenantSettingsService {
       include: { settings: true },
     });
     if (!tenant) throw new NotFoundException('Tenant not found');
-    return this.toResponse(tenant.slug, tenant.settings, true);
+    return this.toResponse(tenant.id, tenant.slug, tenant.settings, true);
   }
 
   async updateForTenant(
@@ -79,12 +81,12 @@ export class TenantSettingsService {
       create: { tenantId, ...data },
       update: data,
     });
-    return this.toResponse(tenant.slug, settings, true);
+    return this.toResponse(tenant.id, tenant.slug, settings, true);
   }
 
   async uploadBrandingAsset(
     tenantId: string,
-    kind: 'logo' | 'favicon',
+    kind: 'logo' | 'favicon' | 'hero-image',
     file: { buffer: Buffer; mimetype: string }
   ): Promise<TenantSettingsResponseDto> {
     const tenant = await this.prisma.tenant.findUnique({
@@ -105,7 +107,7 @@ export class TenantSettingsService {
     const extension = extensions[file.mimetype];
     if (!extension) throw new BadRequestException('Unsupported image type');
 
-    const field = kind === 'logo' ? 'logoUrl' : 'faviconUrl';
+    const field = kind === 'logo' ? 'logoUrl' : kind === 'favicon' ? 'faviconUrl' : 'heroImageUrl';
     const prefix = `tenants/${tenantId}/branding/`;
     const uploaded = await this.storage.upload({
       key: `${prefix}${kind}-${randomUUID()}.${extension}`,
@@ -113,34 +115,40 @@ export class TenantSettingsService {
       contentType: file.mimetype,
     });
 
-    const settings = await this.prisma.tenantSettings.upsert({
-      where: { tenantId },
-      create: { tenantId, [field]: uploaded.url },
-      update: { [field]: uploaded.url },
-    });
+    let settings;
+    try {
+      settings = await this.prisma.tenantSettings.upsert({
+        where: { tenantId },
+        create: { tenantId, [field]: uploaded.url },
+        update: { [field]: uploaded.url },
+      });
+    } catch (error) {
+      await this.deleteStoredAsset(tenantId, uploaded.url);
+      throw error;
+    }
 
     await this.deleteStoredAsset(tenantId, tenant.settings?.[field]);
 
-    return this.toResponse(tenant.slug, settings, true);
+    return this.toResponse(tenant.id, tenant.slug, settings, true);
   }
 
   async removeBrandingAsset(
     tenantId: string,
-    kind: 'logo' | 'favicon'
+    kind: 'logo' | 'favicon' | 'hero-image'
   ): Promise<TenantSettingsResponseDto> {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       include: { settings: true },
     });
     if (!tenant) throw new NotFoundException('Tenant not found');
-    const field = kind === 'logo' ? 'logoUrl' : 'faviconUrl';
+    const field = kind === 'logo' ? 'logoUrl' : kind === 'favicon' ? 'faviconUrl' : 'heroImageUrl';
     const settings = await this.prisma.tenantSettings.upsert({
       where: { tenantId },
       create: { tenantId },
       update: { [field]: null },
     });
     await this.deleteStoredAsset(tenantId, tenant.settings?.[field]);
-    return this.toResponse(tenant.slug, settings, true);
+    return this.toResponse(tenant.id, tenant.slug, settings, true);
   }
 
   async deleteTenant(tenantId: string): Promise<void> {
@@ -154,11 +162,17 @@ export class TenantSettingsService {
       where: { tenantId },
       select: { storageKey: true },
     });
+    const campaigns = await this.prisma.campaign.findMany({
+      where: { tenantId },
+      select: { id: true, coverImage: true },
+    });
     const storageKeys = new Set(
       [
         ...media.map(item => item.storageKey),
+        ...campaigns.map(campaign => campaignCoverKey(tenantId, campaign.id, campaign.coverImage)),
         this.getBrandingStorageKey(tenantId, tenant.settings?.logoUrl),
         this.getBrandingStorageKey(tenantId, tenant.settings?.faviconUrl),
+        this.getBrandingStorageKey(tenantId, tenant.settings?.heroImageUrl),
       ].filter((key): key is string => key !== null)
     );
 
@@ -230,7 +244,11 @@ export class TenantSettingsService {
     const index = typeof url === 'string' ? url.indexOf(prefix) : -1;
     if (index < 0) return;
     const key = decodeURIComponent((url as string).slice(index).split('?')[0]);
-    await this.storage.delete(key).catch(() => undefined);
+    try {
+      await this.storage.delete(key);
+    } catch (error) {
+      this.logger.warn(`Could not delete branding image ${key}: ${String(error)}`);
+    }
   }
 
   async getPublicByIdentifier(identifier: string): Promise<TenantSettingsResponseDto> {
@@ -239,7 +257,7 @@ export class TenantSettingsService {
       include: { settings: true },
     });
     if (!tenant) throw new NotFoundException('Tenant branding not found');
-    return this.toResponse(tenant.slug, tenant.settings);
+    return this.toResponse(tenant.id, tenant.slug, tenant.settings);
   }
 
   async getLayoutMerchant(identifier: string): Promise<MerchantLayoutResponseDto> {
@@ -308,6 +326,7 @@ export class TenantSettingsService {
       branding: {
         logoUrl: settings?.logoUrl ?? null,
         faviconUrl: settings?.faviconUrl ?? null,
+        heroImageUrl: await this.heroImageUrl(tenant.id, settings?.heroImageUrl),
         colors: {
           primary: settings?.primaryColor ?? null,
           secondary: settings?.secondaryColor ?? null,
@@ -332,16 +351,23 @@ export class TenantSettingsService {
     };
   }
 
-  private toResponse(
+  private async heroImageUrl(tenantId: string, url: unknown): Promise<string | null> {
+    const key = this.getBrandingStorageKey(tenantId, url);
+    return key ? this.storage.getUrl(key) : typeof url === 'string' ? url : null;
+  }
+
+  private async toResponse(
+    tenantId: string,
     slug: string,
     settings: Record<string, unknown> | null,
     includePrivateEmail = false
-  ): TenantSettingsResponseDto {
+  ): Promise<TenantSettingsResponseDto> {
     return {
       tenantSlug: slug,
       displayName: (settings?.displayName as string | null) ?? null,
       logoUrl: (settings?.logoUrl as string | null) ?? null,
       faviconUrl: (settings?.faviconUrl as string | null) ?? null,
+      heroImageUrl: await this.heroImageUrl(tenantId, settings?.heroImageUrl),
       primaryColor: (settings?.primaryColor as string | null) ?? null,
       secondaryColor: (settings?.secondaryColor as string | null) ?? null,
       accentColor: (settings?.accentColor as string | null) ?? null,

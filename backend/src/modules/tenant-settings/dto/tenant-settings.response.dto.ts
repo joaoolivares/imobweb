@@ -3,6 +3,7 @@ export class TenantSettingsResponseDto {
   displayName!: string | null;
   logoUrl!: string | null;
   faviconUrl!: string | null;
+  heroImageUrl!: string | null;
   primaryColor!: string | null;
   secondaryColor!: string | null;
   accentColor!: string | null;

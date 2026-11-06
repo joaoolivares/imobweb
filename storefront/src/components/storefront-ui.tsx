@@ -33,6 +33,7 @@ export interface StorefrontLayout {
   branding: {
     logoUrl: string | null;
     faviconUrl: string | null;
+    heroImageUrl: string | null;
     colors: { primary: string | null; secondary: string | null; accent: string | null };
     typography: { fontFamily: string | null };
     radius: string | null;
@@ -392,7 +393,7 @@ function StandardShowroom({ store, vehicles, basePath, inventoryMode = 'featured
   const [downPaymentPercent, setDownPaymentPercent] = useState('30');
   const [financeTerm, setFinanceTerm] = useState('48');
   const [tradeIn, setTradeIn] = useState({ name: '', vehicle: '', year: '', mileage: '' });
-  const primaryPhoto = vehicles[0]?.photos[0]?.url;
+  const primaryPhoto = store.branding.heroImageUrl || vehicles[0]?.photos[0]?.url;
   const copy = store.content.storefrontContent ?? {};
   const contactLink = whatsappHref(store, `Olá, ${store.displayName}! Gostaria de conhecer os veículos disponíveis.`);
   const storeAddress = addressLines(store.content.address);
@@ -808,7 +809,7 @@ function OnyxShowroom({ store, vehicles, basePath, inventoryMode = 'featured' }:
   const [tradeIn, setTradeIn] = useState({ name: '', vehicle: '', year: '' });
   const copy = store.content.storefrontContent ?? {};
   const primaryVehicle = vehicles[0];
-  const primaryPhoto = primaryVehicle?.photos[0]?.url;
+  const primaryPhoto = store.branding.heroImageUrl || primaryVehicle?.photos[0]?.url;
   const contactLink = whatsappHref(store, `Olá, ${store.displayName}! Gostaria de conhecer os veículos disponíveis.`);
   const brands = Array.from(new Set(vehicles.map(vehicle => vehicle.brand))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const filteredVehicles = vehicles.filter(vehicle => {
@@ -844,17 +845,17 @@ function OnyxShowroom({ store, vehicles, basePath, inventoryMode = 'featured' }:
             </div>
           </div>
           <Link
-            href={primaryVehicle ? `${basePath}/veiculos/${encodeURIComponent(primaryVehicle.slug)}` : '#estoque'}
+            href={!store.branding.heroImageUrl && primaryVehicle ? `${basePath}/veiculos/${encodeURIComponent(primaryVehicle.slug)}` : '#estoque'}
             className={`onyx-hero-visual${primaryPhoto ? '' : ' onyx-hero-visual--empty'}`}
             style={primaryPhoto ? { backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.88), transparent 55%), url("${primaryPhoto}")` } : undefined}
-            aria-label={primaryVehicle ? `Ver ${primaryVehicle.brand} ${primaryVehicle.model}` : 'Explore o estoque'}
+            aria-label={!store.branding.heroImageUrl && primaryVehicle ? `Ver ${primaryVehicle.brand} ${primaryVehicle.model}` : 'Explore o estoque'}
           >
-            <span className="onyx-featured-label"><span /> Destaque do acervo</span>
+            <span className="onyx-featured-label"><span /> {store.branding.heroImageUrl ? 'Conheça nosso acervo' : 'Destaque do acervo'}</span>
             <span className="onyx-featured-info">
-              <span>{primaryVehicle ? `${primaryVehicle.brand} ${primaryVehicle.model} ${primaryVehicle.version ?? ''}` : 'Descubra nosso acervo'}</span>
-              <strong>{primaryVehicle ? currency(primaryVehicle.price) : 'Novos veículos em breve'}</strong>
+              <span>{!store.branding.heroImageUrl && primaryVehicle ? `${primaryVehicle.brand} ${primaryVehicle.model} ${primaryVehicle.version ?? ''}` : 'Descubra nosso acervo'}</span>
+              <strong>{!store.branding.heroImageUrl && primaryVehicle ? currency(primaryVehicle.price) : store.displayName}</strong>
             </span>
-            <span className="onyx-featured-action">Ver veículo <ArrowUpRight className="size-4" /></span>
+            <span className="onyx-featured-action">{!store.branding.heroImageUrl && primaryVehicle ? 'Ver veículo' : 'Ver estoque'} <ArrowUpRight className="size-4" /></span>
           </Link>
           <div className="onyx-trust-grid">
             <div><ShieldCheck className="size-4" /><strong>{vehicles.length.toLocaleString('pt-BR')}</strong><span>veículos disponíveis</span></div>

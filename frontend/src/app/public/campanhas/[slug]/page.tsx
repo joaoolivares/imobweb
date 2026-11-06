@@ -248,6 +248,9 @@ export default function PublicCampaignPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto px-4 py-8">
+        {campaign.coverImage && (
+          <div role="img" aria-label={`Capa da campanha ${campaign.name}`} className="mb-8 aspect-[2.1/1] w-full rounded-lg bg-cover bg-center" style={{ backgroundImage: `url("${campaign.coverImage}")` }} />
+        )}
         {campaign.blocks.map((block, index) => (
           <div key={index}>
             {renderBlock(block)}

@@ -126,6 +126,38 @@ describe('TenantSettingsService', () => {
     );
   });
 
+  it('uploads, replaces and removes the storefront hero image', async () => {
+      let current = { ...settingsA, heroImageUrl: 'https://cdn/tenants/tenant-a/branding/hero-image-old.png' as string | null };
+      const prisma = {
+        tenant: {
+          findUnique: jest.fn().mockImplementation(async () => ({ ...tenantA, settings: current })),
+          findFirst: jest.fn().mockImplementation(async () => ({ ...tenantA, settings: current })),
+        },
+        tenantSettings: {
+          upsert: jest.fn().mockImplementation(async ({ update }) => {
+            current = { ...current, ...update };
+            return current;
+          }),
+        },
+      };
+      const storage = {
+        upload: jest.fn().mockImplementation(async ({ key }) => ({ key, url: `https://cdn/${key}` })),
+        delete: jest.fn().mockResolvedValue(undefined),
+        getUrl: jest.fn().mockImplementation(async key => `https://cdn/${key}`),
+      };
+      const service = new TenantSettingsService(prisma as never, storage as never);
+      const uploaded = await service.uploadBrandingAsset('tenant-a', 'hero-image', {
+        buffer: Buffer.from('image'), mimetype: 'image/png',
+      });
+      expect(uploaded.heroImageUrl).toContain('tenants/tenant-a/branding/hero-image-');
+      expect(storage.delete).toHaveBeenCalledWith('tenants/tenant-a/branding/hero-image-old.png');
+      const layout = await service.getLayoutMerchant('loja-a');
+      expect(layout.branding.heroImageUrl).toBe(uploaded.heroImageUrl);
+      const removed = await service.removeBrandingAsset('tenant-a', 'hero-image');
+      expect(removed.heroImageUrl).toBeNull();
+      expect(storage.delete).toHaveBeenCalledWith(uploaded.heroImageUrl!.replace('https://cdn/', ''));
+    });
+
   it('returns a validated storefront template and defaults unknown values to showroom', async () => {
     const prisma = {
       tenant: {
@@ -190,6 +222,11 @@ describe('TenantSettingsService', () => {
           { storageKey: 'legacy-vehicle-photo.webp' },
         ]),
       },
+      campaign: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'campaign-1', coverImage: 'https://cdn/tenants/tenant-a/campaigns/campaign-1/cover.png' },
+        ]),
+      },
       $transaction: jest.fn((callback: (transaction: typeof tx) => Promise<void>) =>
         callback(tx)
       ),
@@ -199,11 +236,12 @@ describe('TenantSettingsService', () => {
 
     await service.deleteTenant('tenant-a');
 
-    expect(storage.delete).toHaveBeenCalledTimes(2);
+    expect(storage.delete).toHaveBeenCalledTimes(3);
     expect(storage.delete).toHaveBeenCalledWith(
       'tenants/tenant-a/vehicles/vehicle-1/photo.webp'
     );
     expect(storage.delete).toHaveBeenCalledWith('tenants/tenant-a/branding/logo.png');
+    expect(storage.delete).toHaveBeenCalledWith('tenants/tenant-a/campaigns/campaign-1/cover.png');
     expect(tx.user.update).toHaveBeenCalledWith({
       where: { id: 'shared-user' },
       data: { tenantId: 'tenant-b', role: 'OWNER' },
@@ -228,6 +266,7 @@ describe('TenantSettingsService', () => {
           { storageKey: 'tenants/tenant-a/vehicles/vehicle-1/photo.webp' },
         ]),
       },
+      campaign: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(),
     };
     const storage = { delete: jest.fn().mockRejectedValue(new Error('Storage unavailable')) };

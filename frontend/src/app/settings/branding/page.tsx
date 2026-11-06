@@ -23,6 +23,7 @@ interface BrandingSettings {
   displayName: string;
   logo: string;
   favicon: string;
+  heroImage: string;
   primaryColor: string;
   secondaryColor: string;
   accentColor: string;
@@ -39,12 +40,13 @@ function readableTextColor(color: string) {
   return luminance > 0.179 ? '#17100a' : '#fff1e6';
 }
 
-function BrandingUpload({ id, label, hint, value, uploading, onFile, onRemove, previewClassName }: {
+function BrandingUpload({ id, label, hint, value, uploading, disabled, onFile, onRemove, previewClassName }: {
   id: string;
   label: string;
   hint: string;
   value: string;
   uploading: boolean;
+  disabled: boolean;
   onFile: (file: File) => void;
   onRemove: () => void;
   previewClassName: string;
@@ -61,7 +63,7 @@ function BrandingUpload({ id, label, hint, value, uploading, onFile, onRemove, p
           event.preventDefault();
           setDragging(false);
           const file = event.dataTransfer.files?.[0];
-          if (file) onFile(file);
+          if (file && !disabled) onFile(file);
         }}
         className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors ${dragging ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/60'}`}
       >
@@ -70,7 +72,7 @@ function BrandingUpload({ id, label, hint, value, uploading, onFile, onRemove, p
             <button
               type="button"
               aria-label={`Remover ${label.toLowerCase()}`}
-              disabled={uploading}
+              disabled={disabled}
               onClick={(event) => { event.preventDefault(); event.stopPropagation(); onRemove(); }}
               className="absolute -right-3 -top-3 z-10 grid size-6 place-items-center rounded-full bg-destructive text-destructive-foreground shadow hover:opacity-90"
             >
@@ -90,7 +92,7 @@ function BrandingUpload({ id, label, hint, value, uploading, onFile, onRemove, p
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico"
           className="sr-only"
-          disabled={uploading}
+          disabled={disabled}
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = '';
@@ -109,6 +111,7 @@ export default function SettingsBrandingPage() {
     displayName: '',
     logo: '',
     favicon: '',
+    heroImage: '',
     primaryColor: tokens.primary,
     secondaryColor: tokens.secondary,
     accentColor: tokens.accent,
@@ -119,7 +122,7 @@ export default function SettingsBrandingPage() {
 
   const [savedSettings, setSavedSettings] = useState<BrandingSettings>(settings);
   const [previewTheme, setPreviewTheme] = useState<BrandingSettings | null>(null);
-  const [uploading, setUploading] = useState<'logo' | 'favicon' | null>(null);
+  const [uploading, setUploading] = useState<'logo' | 'favicon' | 'heroImage' | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoadingSettings, setIsLoadingSettings] = useState(true);
   const [settingsError, setSettingsError] = useState<string | null>(null);
@@ -143,6 +146,7 @@ export default function SettingsBrandingPage() {
           displayName: result.displayName ?? '',
           logo: result.logoUrl ?? '',
           favicon: result.faviconUrl ?? '',
+          heroImage: result.heroImageUrl ?? '',
           primaryColor: result.primaryColor ?? preset.primary,
           secondaryColor: result.secondaryColor ?? preset.secondary,
           accentColor: result.accentColor ?? preset.accent,
@@ -176,14 +180,15 @@ export default function SettingsBrandingPage() {
     });
   };
 
-  const handleUpload = async (kind: 'logo' | 'favicon', file: File) => {
+  const handleUpload = async (kind: 'logo' | 'favicon' | 'heroImage', file: File) => {
     setUploading(kind);
     setSettingsError(null);
     setSaveMessage(null);
     try {
       const body = new FormData();
       body.append('file', file);
-      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/tenant/settings/${kind}`, {
+      const endpoint = kind === 'heroImage' ? 'hero-image' : kind;
+      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/tenant/settings/${endpoint}`, {
         method: 'POST',
         body,
       });
@@ -193,11 +198,11 @@ export default function SettingsBrandingPage() {
         throw new Error(message || 'Não foi possível enviar a imagem.');
       }
       const result = await response.json();
-      const url: string = (kind === 'logo' ? result.logoUrl : result.faviconUrl) ?? '';
+      const url: string = (kind === 'logo' ? result.logoUrl : kind === 'favicon' ? result.faviconUrl : result.heroImageUrl) ?? '';
       setSettings(current => ({ ...current, [kind]: url }));
       setSavedSettings(current => ({ ...current, [kind]: url }));
       setPreviewTheme(current => (current ? { ...current, [kind]: url } : current));
-      setSaveMessage(kind === 'logo' ? 'Logotipo enviado e salvo.' : 'Favicon enviado e salvo.');
+      setSaveMessage(kind === 'logo' ? 'Logotipo enviado e salvo.' : kind === 'favicon' ? 'Favicon enviado e salvo.' : 'Imagem de destaque enviada e salva.');
     } catch (cause) {
       setSettingsError(cause instanceof Error ? cause.message : 'Erro ao enviar a imagem.');
     } finally {
@@ -205,17 +210,18 @@ export default function SettingsBrandingPage() {
     }
   };
 
-  const handleRemove = async (kind: 'logo' | 'favicon') => {
+  const handleRemove = async (kind: 'logo' | 'favicon' | 'heroImage') => {
     setUploading(kind);
     setSettingsError(null);
     setSaveMessage(null);
     try {
-      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/tenant/settings/${kind}`, { method: 'DELETE' });
+      const endpoint = kind === 'heroImage' ? 'hero-image' : kind;
+      const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/tenant/settings/${endpoint}`, { method: 'DELETE' });
       if (!response.ok) throw new Error('Não foi possível remover a imagem.');
       setSettings(current => ({ ...current, [kind]: '' }));
       setSavedSettings(current => ({ ...current, [kind]: '' }));
       setPreviewTheme(current => (current ? { ...current, [kind]: '' } : current));
-      setSaveMessage(kind === 'logo' ? 'Logotipo removido.' : 'Favicon removido.');
+      setSaveMessage(kind === 'logo' ? 'Logotipo removido.' : kind === 'favicon' ? 'Favicon removido.' : 'Imagem de destaque removida.');
     } catch (cause) {
       setSettingsError(cause instanceof Error ? cause.message : 'Erro ao remover a imagem.');
     } finally {
@@ -338,9 +344,22 @@ export default function SettingsBrandingPage() {
                 hint="Arraste o logotipo ou clique para selecionar (PNG com fundo transparente, at� 2 MB)"
                 value={settings.logo}
                 uploading={uploading === 'logo'}
+                disabled={uploading !== null || isSaving || isLoadingSettings}
                 onFile={(file) => handleUpload('logo', file)}
                 onRemove={() => handleRemove('logo')}
                 previewClassName="h-16 w-48 bg-left"
+              />
+
+              <BrandingUpload
+                id="hero-image-upload"
+                label="Imagem de destaque"
+                hint="Arraste a imagem ou clique para selecionar (até 2 MB). O envio é salvo imediatamente. Sem imagem, a vitrine usa a foto do veículo."
+                value={settings.heroImage}
+                uploading={uploading === 'heroImage'}
+                disabled={uploading !== null || isSaving || isLoadingSettings}
+                onFile={(file) => handleUpload('heroImage', file)}
+                onRemove={() => handleRemove('heroImage')}
+                previewClassName="h-28 w-64 bg-center"
               />
 
               <BrandingUpload
@@ -349,6 +368,7 @@ export default function SettingsBrandingPage() {
                 hint="Arraste o favicon ou clique para selecionar (ICO ou PNG 32x32px, at� 2 MB)"
                 value={settings.favicon}
                 uploading={uploading === 'favicon'}
+                disabled={uploading !== null || isSaving || isLoadingSettings}
                 onFile={(file) => handleUpload('favicon', file)}
                 onRemove={() => handleRemove('favicon')}
                 previewClassName="size-8 bg-center"
@@ -477,20 +497,20 @@ export default function SettingsBrandingPage() {
             <Button
               variant="secondary"
               onClick={handleReset}
-              disabled={isSaving}
+              disabled={isSaving || uploading !== null}
             >
               Redefinir
             </Button>
             <Button
               variant="secondary"
               onClick={handlePreview}
-              disabled={isSaving || isLoadingSettings}
+              disabled={isSaving || isLoadingSettings || uploading !== null}
             >
               Visualizar
             </Button>
             <Button
               onClick={handleSave}
-              disabled={isSaving || isLoadingSettings}
+              disabled={isSaving || isLoadingSettings || uploading !== null}
               className="ml-2"
             >
               {isSaving ? 'Salvando...' : 'Salvar Configurações'}
@@ -536,7 +556,8 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
     '--preview-font': themeSettings.fontFamily,
     borderRadius: 'var(--preview-radius)',
   } as CSSProperties;
-  const heroImage = 'https://lh3.googleusercontent.com/aida-public/AB6AXuBURdLlqVVknMNL5HP8kqgj7k3Dcp3H2zUr7_eWzmF0u3WlU7mMjW2POPrBmLeLkeLtD4QBvsXxiUVwhepPhTbxtABne-zH2W5kg8v1LYNcOshGPErGk9HtHFtQtYZxy7uagMPtONSj-rXydImkzQP7ez1-ZUBhZwTzo7x9swdMvf9M3tspoXb8np2j-N_H3YLUWP2nNi0DNXwvaSYLmtMr0Qt3HfWK17XBwQjInk1Kcv7WmiaqihX5mQ';
+  const sampleVehicleImage = 'https://lh3.googleusercontent.com/aida-public/AB6AXuBURdLlqVVknMNL5HP8kqgj7k3Dcp3H2zUr7_eWzmF0u3WlU7mMjW2POPrBmLeLkeLtD4QBvsXxiUVwhepPhTbxtABne-zH2W5kg8v1LYNcOshGPErGk9HtHFtQtYZxy7uagMPtONSj-rXydImkzQP7ez1-ZUBhZwTzo7x9swdMvf9M3tspoXb8np2j-N_H3YLUWP2nNi0DNXwvaSYLmtMr0Qt3HfWK17XBwQjInk1Kcv7WmiaqihX5mQ';
+  const heroImage = themeSettings.heroImage || sampleVehicleImage;
   const cornerStyle = { borderRadius: 'var(--preview-radius)' };
 
   if (themeSettings.themeName === 'onyx') {
@@ -572,8 +593,8 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
               <div className="relative min-h-36 overflow-hidden border bg-cover bg-center sm:min-h-44" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-accent) 30%, transparent)', backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.88), transparent 70%), url("${heroImage}")` }}>
                 <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[7px] font-bold" style={{ color: 'var(--preview-accent)' }}>DESTAQUE DO ACERVO</span>
                 <div className="absolute inset-x-2 bottom-2">
-                  <span className="block text-[8px] font-bold text-white">Porsche 911 GT3 RS</span>
-                  <strong className="text-[11px]" style={{ color: 'var(--preview-accent)' }}>R$ 2.450.000</strong>
+                  <span className="block text-[8px] font-bold text-white">{themeSettings.heroImage ? 'Descubra nosso acervo' : 'Porsche 911 GT3 RS'}</span>
+                  <strong className="text-[11px]" style={{ color: 'var(--preview-accent)' }}>{themeSettings.heroImage ? themeSettings.displayName || 'Sua revenda' : 'R$ 2.450.000'}</strong>
                 </div>
               </div>
             </section>
@@ -582,7 +603,7 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
               <div className="grid grid-cols-2 gap-2">
                 {['Porsche 911 GT3 RS', 'BMW M4 Competition'].map((vehicle, index) => (
                   <article key={vehicle} className="overflow-hidden border border-white/10 bg-[#11141b]" style={cornerStyle}>
-                    <div className="h-16 bg-cover bg-center" style={{ backgroundImage: `url("${heroImage}")` }} />
+                    <div className="h-16 bg-cover bg-center" style={{ backgroundImage: `url("${sampleVehicleImage}")` }} />
                     <div className="p-2"><span className="text-[7px] text-[#9ba5b8]">{index === 0 ? '2024 · 2.400 km' : '2023 · 8.900 km'}</span><h5 className="truncate text-[8px] font-bold text-white">{vehicle}</h5><strong className="text-[8px]" style={{ color: 'var(--preview-accent)' }}>{index === 0 ? 'R$ 2.450.000' : 'R$ 789.000'}</strong></div>
                   </article>
                 ))}
@@ -595,7 +616,7 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
               <div><span className="text-[7px] font-extrabold uppercase tracking-widest" style={{ color: 'var(--preview-accent)' }}>Porsche · 2024/2024</span><h3 className="mt-1 text-base font-extrabold text-white sm:text-lg" style={{ fontFamily: 'var(--preview-font)' }}>911 GT3 RS <span style={{ color: 'var(--preview-accent)' }}>Weissach</span></h3></div>
               <span className="text-right text-[7px] text-[#9ba5b8]">ODÔMETRO<strong className="block text-[9px] text-white">2.400 km</strong></span>
             </div>
-            <div className="relative min-h-36 border bg-cover bg-center sm:min-h-48" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-accent) 30%, transparent)', backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.55), transparent 60%), url("${heroImage}")` }}>
+            <div className="relative min-h-36 border bg-cover bg-center sm:min-h-48" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-accent) 30%, transparent)', backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.55), transparent 60%), url("${sampleVehicleImage}")` }}>
               <span className="absolute bottom-2 right-2 rounded bg-black/65 px-2 py-1 text-[7px] text-white">1 de 8 fotos</span>
             </div>
             <div className="mt-2 grid gap-2 sm:grid-cols-[1.2fr_.8fr]">
@@ -668,7 +689,7 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
         <div className="grid grid-cols-2 gap-2">
           {['Honda Civic', 'Toyota Corolla'].map((vehicle, index) => (
             <article key={vehicle} className="overflow-hidden border border-[#e0e3e5] bg-white" style={cornerStyle}>
-              <div className="relative h-20 bg-cover bg-center sm:h-24" style={{ backgroundImage: `url("${heroImage}")` }}>
+              <div className="relative h-20 bg-cover bg-center sm:h-24" style={{ backgroundImage: `url("${sampleVehicleImage}")` }}>
                 <span className="absolute left-1.5 top-1.5 px-1.5 py-1 text-[7px] font-bold" style={{ ...cornerStyle, backgroundColor: 'var(--preview-accent)', color: 'var(--preview-primary)' }}>Disponível</span>
                 <span className="absolute right-1.5 top-1.5 bg-white/95 px-1.5 py-1 text-[7px] font-bold text-[#343a46]" style={cornerStyle}>2024</span>
               </div>

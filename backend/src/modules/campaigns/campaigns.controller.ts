@@ -1,5 +1,6 @@
 import {
   Body,
+  BadRequestException,
   Controller,
   Delete,
   Get,
@@ -7,8 +8,11 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser } from '../../common/authenticated-user';
 import { CurrentUser } from '../../common/current-user.decorator';
@@ -61,6 +65,32 @@ export class CampaignsController {
   @Roles(Role.OWNER, Role.ADMIN, Role.MANAGER)
   remove(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.campaignsService.remove(user.tenantId, id);
+  }
+
+  @Post(':id/cover')
+  @Roles(Role.OWNER, Role.ADMIN, Role.MANAGER)
+  @UseInterceptors(FileInterceptor('file', {
+    limits: { fileSize: 2 * 1024 * 1024 },
+    fileFilter: (_request, file, callback) => {
+      if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.mimetype)) {
+        return callback(new BadRequestException('Unsupported image type'), false);
+      }
+      callback(null, true);
+    },
+  }))
+  uploadCover(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File
+  ) {
+    if (!file) throw new BadRequestException('A valid image file is required');
+    return this.campaignsService.uploadCover(user.tenantId, id, file);
+  }
+
+  @Delete(':id/cover')
+  @Roles(Role.OWNER, Role.ADMIN, Role.MANAGER)
+  removeCover(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.campaignsService.removeCover(user.tenantId, id);
   }
 
   @Post(':id/vehicles')

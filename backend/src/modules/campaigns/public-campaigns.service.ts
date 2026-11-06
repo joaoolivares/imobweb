@@ -4,6 +4,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { StorageProvider, STORAGE_PROVIDER } from '../media/storage-provider';
 import { Inject } from '@nestjs/common';
 import { PublicCampaignResponseDto } from './dto/public-campaign.response.dto';
+import { campaignCoverUrl } from './campaign-cover';
 
 @Injectable()
 export class PublicCampaignsService {
@@ -41,7 +42,7 @@ export class PublicCampaignsService {
       startAt: campaign.startAt,
       endAt: campaign.endAt,
       status: campaign.status,
-      coverImage: campaign.coverImage,
+      coverImage: await campaignCoverUrl(this.storage, campaign.tenantId, campaign.id, campaign.coverImage),
       blocks: campaign.blocks.map(block => ({
         type: block.type,
         position: block.position,
