@@ -1,20 +1,72 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MapPin, Phone, Save, Trash2, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/lib/authContext';
 import { Role } from '@/lib/role';
+
+const brazilianStates = [
+  { uf: 'AC', name: 'Acre' },
+  { uf: 'AL', name: 'Alagoas' },
+  { uf: 'AP', name: 'Amapá' },
+  { uf: 'AM', name: 'Amazonas' },
+  { uf: 'BA', name: 'Bahia' },
+  { uf: 'CE', name: 'Ceará' },
+  { uf: 'DF', name: 'Distrito Federal' },
+  { uf: 'ES', name: 'Espírito Santo' },
+  { uf: 'GO', name: 'Goiás' },
+  { uf: 'MA', name: 'Maranhão' },
+  { uf: 'MT', name: 'Mato Grosso' },
+  { uf: 'MS', name: 'Mato Grosso do Sul' },
+  { uf: 'MG', name: 'Minas Gerais' },
+  { uf: 'PA', name: 'Pará' },
+  { uf: 'PB', name: 'Paraíba' },
+  { uf: 'PR', name: 'Paraná' },
+  { uf: 'PE', name: 'Pernambuco' },
+  { uf: 'PI', name: 'Piauí' },
+  { uf: 'RJ', name: 'Rio de Janeiro' },
+  { uf: 'RN', name: 'Rio Grande do Norte' },
+  { uf: 'RS', name: 'Rio Grande do Sul' },
+  { uf: 'RO', name: 'Rondônia' },
+  { uf: 'RR', name: 'Roraima' },
+  { uf: 'SC', name: 'Santa Catarina' },
+  { uf: 'SP', name: 'São Paulo' },
+  { uf: 'SE', name: 'Sergipe' },
+  { uf: 'TO', name: 'Tocantins' },
+];
+
+interface ViaCepResponse {
+  cep?: string;
+  logradouro?: string;
+  complemento?: string;
+  bairro?: string;
+  localidade?: string;
+  uf?: string;
+  erro?: boolean;
+}
+
+interface CitiesData {
+  state: string;
+  cities: string[];
+  error: string | null;
+}
 
 function maskPhone(value: string) {
   const digits = value.replace(/\D/g, '').slice(0, 11);
   if (digits.length <= 2) return digits.length ? `(${digits}` : '';
   if (digits.length <= 6) return `(${digits.slice(0, 2)})${digits.slice(2)}`;
   return `(${digits.slice(0, 2)})${digits.slice(2, digits.length - 4)}-${digits.slice(-4)}`;
+}
+
+function maskZipCode(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 8);
+  return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
 }
 
 interface StoreAddressForm {
@@ -82,8 +134,8 @@ function formFromSettings(settings: SettingsResponse): StoreForm {
       complement: addressValue('complement'),
       neighborhood: addressValue('neighborhood'),
       city: addressValue('city'),
-      state: addressValue('state'),
-      zipCode: addressValue('zipCode'),
+      state: addressValue('state').toUpperCase(),
+      zipCode: maskZipCode(addressValue('zipCode')),
     },
   };
 }
@@ -115,8 +167,59 @@ export default function SettingsStorePage() {
   const [message, setMessage] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [citiesData, setCitiesData] = useState<CitiesData>({ state: '', cities: [], error: null });
+  const [isLookingUpCep, setIsLookingUpCep] = useState(false);
+  const [cepError, setCepError] = useState<string | null>(null);
+  const cepLookupController = useRef<AbortController | null>(null);
   const activeMerchant = merchants.find(merchant => merchant.idSeller === user?.tenantId);
   const isDirty = JSON.stringify(form) !== JSON.stringify(savedForm);
+  const cities = citiesData.state === form.address.state ? citiesData.cities : [];
+  const citiesError = citiesData.state === form.address.state ? citiesData.error : null;
+  const isLoadingCities = Boolean(form.address.state && citiesData.state !== form.address.state);
+
+  useEffect(() => {
+    const state = form.address.state;
+    if (!state) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    const loadCities = async () => {
+      try {
+        const response = await fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${encodeURIComponent(state)}/municipios`, {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error('Não foi possível carregar as cidades deste estado.');
+
+        const payload: unknown = await response.json();
+        if (!Array.isArray(payload)) throw new Error('A lista de cidades recebida é inválida.');
+        const cityNames = payload
+          .map((municipality: unknown) => {
+            if (typeof municipality !== 'object' || municipality === null) return null;
+            const name = (municipality as { nome?: unknown }).nome;
+            return typeof name === 'string' ? name : null;
+          })
+          .filter((name): name is string => name !== null);
+        if (!cancelled) setCitiesData({ state, cities: cityNames, error: null });
+      } catch (cause) {
+        if (!cancelled && !(cause instanceof DOMException && cause.name === 'AbortError')) {
+          setCitiesData({
+            state,
+            cities: [],
+            error: cause instanceof Error ? cause.message : 'Erro ao carregar as cidades deste estado.',
+          });
+        }
+      }
+    };
+
+    void loadCities();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [form.address.state]);
+
+  useEffect(() => () => cepLookupController.current?.abort(), []);
 
   useEffect(() => {
     if (!user) return;
@@ -151,8 +254,67 @@ export default function SettingsStorePage() {
   };
 
   const updateAddress = (field: keyof StoreAddressForm, value: string) => {
-    setForm(current => ({ ...current, address: { ...current.address, [field]: value } }));
+    setForm(current => ({
+      ...current,
+      address: {
+        ...current.address,
+        [field]: value,
+        ...(field === 'state' ? { city: '' } : {}),
+      },
+    }));
     setMessage(null);
+  };
+
+  const lookupCep = (value: string) => {
+    const zipCode = maskZipCode(value);
+    const digits = zipCode.replace(/\D/g, '');
+    updateAddress('zipCode', zipCode);
+    setCepError(null);
+    cepLookupController.current?.abort();
+    cepLookupController.current = null;
+
+    if (digits.length !== 8) {
+      setIsLookingUpCep(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    cepLookupController.current = controller;
+    setIsLookingUpCep(true);
+
+    void (async () => {
+      try {
+        const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`, { signal: controller.signal });
+        if (!response.ok) throw new Error('Não foi possível consultar o CEP. Tente novamente.');
+        const result: ViaCepResponse = await response.json();
+        if (result.erro) throw new Error('CEP não encontrado. Confira o número e tente novamente.');
+
+        setForm(current => {
+          if (current.address.zipCode.replace(/\D/g, '') !== digits) return current;
+          return {
+            ...current,
+            address: {
+              ...current.address,
+              zipCode: maskZipCode(result.cep || zipCode),
+              street: result.logradouro || current.address.street,
+              complement: result.complemento || current.address.complement,
+              neighborhood: result.bairro || current.address.neighborhood,
+              city: result.localidade || current.address.city,
+              state: result.uf || current.address.state,
+            },
+          };
+        });
+      } catch (cause) {
+        if (cepLookupController.current === controller && !(cause instanceof DOMException && cause.name === 'AbortError')) {
+          setCepError(cause instanceof Error ? cause.message : 'Erro ao consultar o CEP.');
+        }
+      } finally {
+        if (cepLookupController.current === controller) {
+          cepLookupController.current = null;
+          setIsLookingUpCep(false);
+        }
+      }
+    })();
   };
 
   const persist = async (nextForm: StoreForm, cleared = false) => {
@@ -313,6 +475,20 @@ export default function SettingsStorePage() {
                 </div>
               </CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-2 sm:col-span-2 lg:col-span-1">
+                  <Label htmlFor="store-zip">CEP</Label>
+                  <Input
+                    id="store-zip"
+                    className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20"
+                    value={form.address.zipCode}
+                    onChange={event => lookupCep(event.target.value)}
+                    autoComplete="postal-code"
+                    inputMode="numeric"
+                    placeholder="00000-000"
+                  />
+                  {isLookingUpCep && <p role="status" className="text-xs text-muted-foreground">Consultando CEP...</p>}
+                  {cepError && <p role="alert" className="text-xs text-destructive">{cepError}</p>}
+                </div>
                 <div className="space-y-2 sm:col-span-2 lg:col-span-3">
                   <Label htmlFor="store-street">Logradouro</Label>
                   <Input id="store-street" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20" value={form.address.street} onChange={event => updateAddress('street', event.target.value)} autoComplete="address-line1" />
@@ -331,15 +507,32 @@ export default function SettingsStorePage() {
                 </div>
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="store-city">Cidade</Label>
-                  <Input id="store-city" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20" value={form.address.city} onChange={event => updateAddress('city', event.target.value)} autoComplete="address-level2" />
+                  <Select value={form.address.city} onValueChange={value => updateAddress('city', value)} disabled={!form.address.state || isLoadingCities}>
+                    <SelectTrigger id="store-city" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20">
+                      <SelectValue placeholder={isLoadingCities ? 'Carregando cidades...' : 'Selecione a cidade'} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {form.address.city && !cities.includes(form.address.city) && (
+                        <SelectItem value={form.address.city}>{form.address.city}</SelectItem>
+                      )}
+                      {cities.map(city => <SelectItem key={city} value={city}>{city}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  {citiesError && <p role="alert" className="text-xs text-destructive">{citiesError}</p>}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="store-state">Estado</Label>
-                  <Input id="store-state" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20" value={form.address.state} onChange={event => updateAddress('state', event.target.value)} maxLength={2} autoComplete="address-level1" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="store-zip">CEP</Label>
-                  <Input id="store-zip" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20" value={form.address.zipCode} onChange={event => updateAddress('zipCode', event.target.value)} autoComplete="postal-code" />
+                  <Select value={form.address.state} onValueChange={value => updateAddress('state', value)}>
+                    <SelectTrigger id="store-state" className="h-11 rounded-lg border-0 bg-muted/70 text-sm focus-visible:bg-card focus-visible:ring-2 focus-visible:ring-primary/20">
+                      <SelectValue placeholder="Selecione o estado" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {form.address.state && !brazilianStates.some(state => state.uf === form.address.state) && (
+                        <SelectItem value={form.address.state}>{form.address.state}</SelectItem>
+                      )}
+                      {brazilianStates.map(state => <SelectItem key={state.uf} value={state.uf}>{state.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 </div>
               </CardContent>
             </Card>
