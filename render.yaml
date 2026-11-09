@@ -78,3 +78,8 @@ services:
     envVars:
       - key: STOREFRONT_API_URL
         sync: false
+
+  - type: web
+    name: autocarro-landing
+    runtime: static
+    staticPublishPath: ./landing
