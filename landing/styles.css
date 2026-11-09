@@ -80,7 +80,7 @@ h1, h2, h3 { font-family: var(--font-display); }
 .window-address { padding: 4px 12px; border: 1px solid #eaedef; border-radius: 5px; color: #818c94; background: #fff; font-size: 9px; }
 .live-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--green); font-size: 9px; font-weight: 700; }
 .live-badge i { width: 6px; height: 6px; }
-.dashboard-image { width: 100%; height: clamp(260px, 32vw, 400px); object-fit: cover; object-position: top center; }
+.dashboard-image { width: 100%; height: auto; object-fit: contain; object-position: center; }
 .floating-card { position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #eef0f1; border-radius: 12px; background: rgb(255 255 255 / 95%); box-shadow: 0 12px 32px rgb(25 36 45 / 12%); }
 .floating-card strong, .floating-card small { display: block; white-space: nowrap; }
 .floating-card strong { color: var(--ink); font-size: 10px; }
@@ -224,7 +224,6 @@ h1, h2, h3 { font-family: var(--font-display); }
   .hero h1 { max-width: 550px; font-size: clamp(43px, 10vw, 60px); letter-spacing: -2.7px; }
   .hero-description { font-size: 14px; }
   .hero-visual { width: calc(100% - 12px); margin: 0 auto; }
-  .dashboard-image { height: clamp(230px, 65vw, 360px); }
   .floating-card { padding: 10px; }
   .floating-card strong { font-size: 9px; }
   .floating-card small { font-size: 8px; }
