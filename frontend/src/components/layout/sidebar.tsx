@@ -22,6 +22,7 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { Role } from '@/lib/role';
 import { useState } from 'react';
+import Image from 'next/image';
 
 const workspaceItems = [
   ['Painel de Controle', LayoutDashboard, '/dashboard'],
@@ -87,9 +88,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col px-3 pb-4 pt-5">
-      <Link href="/dashboard" onClick={onNavigate} className="mb-8 flex items-center gap-3 px-2">
-        <span className="h-6 w-2.5 rounded-full bg-[#b70011]" />
-        <span className="text-sm font-bold uppercase tracking-wide text-[#191c1e] [font-family:'Space_Grotesk',sans-serif]">RevendaWebCar Gestão</span>
+      <Link href="/dashboard" onClick={onNavigate} className="mb-8 flex px-2">
+        <Image
+          src="/brand-logo.png"
+          alt="RevendaWebCar Gestão"
+          width={320}
+          height={85}
+          priority
+          className="h-auto w-full max-w-[220px]"
+        />
       </Link>
       <div className="relative mb-5">
         <span className="mb-1.5 block px-2 text-[10px] font-bold uppercase tracking-widest text-[#667085]">Revenda ativa</span>

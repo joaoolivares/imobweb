@@ -6,6 +6,7 @@ import { CarFront } from 'lucide-react';
 import { MerchantMembershipDto, UserDto } from '@/lib/auth.types';
 import { AuthContext } from '@/lib/authContext';
 import DashboardLayout from '@/components/layout/DashboardLayout';
+import Image from 'next/image';
 
 const AUTH_TOKEN_STORAGE_KEY = 'autocarro_access_token';
 
@@ -253,12 +254,14 @@ export function AuthWrapper({
     return (
       <div role="status" aria-live="polite" className="fixed inset-0 z-[100] grid place-items-center bg-[#f7f9fb] px-6 text-[#191c1e]">
         <div className="flex w-full max-w-sm flex-col items-center text-center">
-          <div className="mb-8 flex items-center gap-2.5">
-            <span className="grid size-10 place-items-center rounded-xl bg-[#b70011] text-white shadow-sm">
-              <CarFront className="size-5" />
-            </span>
-            <span className="text-sm font-bold uppercase tracking-wide [font-family:'Space_Grotesk',sans-serif]">RevendaWebCar Gestão</span>
-          </div>
+          <Image
+            src="/brand-logo.png"
+            alt="RevendaWebCar Gestão"
+            width={320}
+            height={85}
+            priority
+            className="mb-8 h-auto w-[260px] max-w-[80vw]"
+          />
           <div aria-hidden="true" className="relative mb-5 h-10 w-72 max-w-[75vw] overflow-hidden">
             <div className="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-[#cfd5dc]" />
             <div className="revendawebcar-loading-car absolute bottom-1 flex w-8 items-center justify-center text-[#b70011]">

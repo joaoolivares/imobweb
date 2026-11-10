@@ -6,6 +6,9 @@ import { AuthWrapper } from '@/components/AuthWrapper';
 export const metadata: Metadata = {
   title: "Revenda Web Car",
   description: "Sistema de revenda de carros online",
+  icons: {
+    icon: '/brand-icon.png',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

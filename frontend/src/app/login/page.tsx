@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { Button } from '@/components/ui/button';
@@ -40,11 +41,15 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/55" />
 
           <div className="relative z-10 p-6 sm:p-8">
-            <div className="inline-flex items-center gap-2 rounded-xl bg-white/90 px-3.5 py-2.5 shadow-sm backdrop-blur-md">
-              <span className="grid size-7 place-items-center rounded-lg bg-[#dc2626] text-white">
-                <span className="text-sm font-bold">R</span>
-              </span>
-              <span className="font-semibold text-[#191c1e]">RevendaWebCar</span>
+            <div className="inline-flex rounded-xl bg-white/90 p-2.5 shadow-sm backdrop-blur-md">
+              <Image
+                src="/brand-logo.png"
+                alt="RevendaWebCar"
+                width={320}
+                height={85}
+                priority
+                className="h-auto w-[240px] max-w-[72vw]"
+              />
             </div>
           </div>
 

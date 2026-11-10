@@ -1,0 +1,6 @@
+---
+description: Criar novo theme da vitrine (storefront) a partir de layout JPG/Figma, mantendo filtros e funcionalidades
+alwaysApply: false
+---
+
+Ao pedirem para criar/montar um novo theme ou layout da vitrine a partir de imagem ou Figma, leia e siga integralmente as instruções em `.claude/skills/new-storefront-theme/SKILL.md` (fonte única, compartilhada com Claude Code e GitHub Copilot). Ignore apenas o frontmatter desse arquivo.
