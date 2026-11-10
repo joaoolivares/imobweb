@@ -56,7 +56,7 @@ a {
 
 .store-brand { display: inline-flex; min-width: 0; align-items: center; gap: 12px; }
 .store-logo, .store-logo-fallback { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 10px; background-color: var(--store-primary); background-position: center; background-repeat: no-repeat; background-size: contain; color: #fff; }
-.store-logo-image { display: block; width: auto; max-width: none; height: 80px; flex: 0 0 auto; }
+.store-logo-image { display: block; width: auto; max-width: none; height: 80px; padding: 10px 0; flex: 0 0 auto; }
 .store-brand-copy { display: grid; min-width: 0; gap: 2px; }
 .store-brand-name { overflow: hidden; font-family: "Space Grotesk", "Segoe UI", sans-serif; font-size: 15px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .store-brand-store { overflow: hidden; color: #7c8492; font-size: 9px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
