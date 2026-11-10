@@ -29,7 +29,7 @@ button { color: inherit; }
 .site-header { position: sticky; z-index: 20; top: 0; background: rgb(255 255 255 / 92%); border-bottom: 1px solid rgb(229 233 236 / 82%); backdrop-filter: blur(16px); }
 .header-content { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
 .brand { display: inline-flex; align-items: center; flex-shrink: 0; }
-.brand-logo { width: 280px; height: auto; }
+.brand-logo { width: 220px; height: auto; }
 .navigation, .header-actions { display: flex; align-items: center; }
 .navigation { gap: 30px; margin-left: auto; }
 .navigation a, .text-link { color: #52606a; font-size: 13px; font-weight: 600; transition: color .2s ease; }
