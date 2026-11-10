@@ -40,10 +40,11 @@ function readableTextColor(color: string) {
   return luminance > 0.179 ? '#17100a' : '#fff1e6';
 }
 
-function BrandingUpload({ id, label, hint, value, uploading, disabled, onFile, onRemove, previewClassName }: {
+function BrandingUpload({ id, label, hint, accept, value, uploading, disabled, onFile, onRemove, previewClassName }: {
   id: string;
   label: string;
   hint: string;
+  accept: string;
   value: string;
   uploading: boolean;
   disabled: boolean;
@@ -90,7 +91,7 @@ function BrandingUpload({ id, label, hint, value, uploading, disabled, onFile, o
         <input
           id={id}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico"
+          accept={accept}
           className="sr-only"
           disabled={disabled}
           onChange={(event) => {
@@ -341,7 +342,8 @@ export default function SettingsBrandingPage() {
               <BrandingUpload
                 id="logo-upload"
                 label="Logotipo"
-                hint="Arraste o logotipo ou clique para selecionar (PNG com fundo transparente, at� 2 MB)"
+                hint="Arraste o logotipo ou clique para selecionar (PNG, SVG ou outro formato de imagem, até 2 MB)"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg,image/x-icon,image/vnd.microsoft.icon,.ico"
                 value={settings.logo}
                 uploading={uploading === 'logo'}
                 disabled={uploading !== null || isSaving || isLoadingSettings}
@@ -354,6 +356,7 @@ export default function SettingsBrandingPage() {
                 id="hero-image-upload"
                 label="Imagem de destaque"
                 hint="Arraste a imagem ou clique para selecionar (até 2 MB). O envio é salvo imediatamente. Sem imagem, a vitrine usa a foto do veículo."
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico"
                 value={settings.heroImage}
                 uploading={uploading === 'heroImage'}
                 disabled={uploading !== null || isSaving || isLoadingSettings}
@@ -366,6 +369,7 @@ export default function SettingsBrandingPage() {
                 id="favicon-upload"
                 label="Favicon"
                 hint="Arraste o favicon ou clique para selecionar (ICO ou PNG 32x32px, at� 2 MB)"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico"
                 value={settings.favicon}
                 uploading={uploading === 'favicon'}
                 disabled={uploading !== null || isSaving || isLoadingSettings}
@@ -572,7 +576,7 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
             )}
             {!themeSettings.logo && <span className="min-w-0"><span className="block truncate text-[9px] font-bold text-white" style={{ fontFamily: 'var(--preview-font)' }}>{themeSettings.displayName || 'Sua revenda'}</span></span>}
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 border px-2 py-1.5 text-[8px] font-bold" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-primary) 40%, transparent)', color: 'var(--preview-accent)' }}><MessageCircle className="size-3" /> Concierge</span>
+          <span className="inline-flex shrink-0 items-center gap-1 border px-2 py-1.5 text-[8px] font-bold text-white" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-primary) 40%, transparent)', color: '#fff' }}><MessageCircle className="size-3" /> Fale com a loja</span>
         </header>
 
         <div className="flex gap-1 border-b border-white/10 bg-[#0d1016] px-3 pt-2">
@@ -585,13 +589,13 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
           <>
             <section className="grid gap-3 p-3 sm:grid-cols-[.8fr_1.2fr] sm:items-center sm:p-4">
               <div className="py-1">
-                <span className="inline-flex items-center gap-1 text-[7px] font-extrabold uppercase tracking-widest" style={{ color: 'var(--preview-accent)' }}><Store className="size-3" /> {themeSettings.displayName || 'Showroom exclusivo'}</span>
-                <h3 className="mt-2 text-lg font-extrabold leading-tight text-white sm:text-xl" style={{ fontFamily: 'var(--preview-font)' }}>Uma experiência exclusiva para encontrar seu próximo carro.</h3>
-                <p className="mt-2 text-[8px] leading-relaxed text-[#aeb7c5]">Explore nosso acervo e fale diretamente com a equipe.</p>
-                <span className="mt-3 inline-flex min-h-7 items-center gap-1 px-2.5 text-[7px] font-extrabold" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)', color: 'var(--preview-primary-foreground)' }}>Explorar acervo <ArrowRight className="size-3" /></span>
+                <span className="inline-flex items-center gap-1 text-[7px] font-extrabold uppercase tracking-widest" style={{ color: 'var(--preview-accent)' }}><Store className="size-3" /> {themeSettings.displayName || 'Sua revenda'}</span>
+                <h3 className="mt-2 text-lg font-extrabold leading-tight text-white sm:text-xl" style={{ fontFamily: 'var(--preview-font)' }}>Encontre seu próximo carro.</h3>
+                <p className="mt-2 text-[8px] leading-relaxed text-[#aeb7c5]">Explore os veículos disponíveis e fale diretamente com a equipe.</p>
+                <span className="mt-3 inline-flex min-h-7 items-center gap-1 px-2.5 text-[7px] font-extrabold text-white" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)', color: '#fff' }}>Ver estoque <ArrowRight className="size-3" /></span>
               </div>
               <div className="relative min-h-36 overflow-hidden border bg-cover bg-center sm:min-h-44" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-accent) 30%, transparent)', backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.88), transparent 70%), url("${heroImage}")` }}>
-                <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[7px] font-bold" style={{ color: 'var(--preview-accent)' }}>DESTAQUE DO ACERVO</span>
+                <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/60 px-2 py-1 text-[7px] font-bold" style={{ color: 'var(--preview-accent)' }}>DESTAQUE DO ESTOQUE</span>
                 <div className="absolute inset-x-2 bottom-2">
                   <span className="block text-[8px] font-bold text-white">{themeSettings.heroImage ? 'Descubra nosso acervo' : 'Porsche 911 GT3 RS'}</span>
                   <strong className="text-[11px]" style={{ color: 'var(--preview-accent)' }}>{themeSettings.heroImage ? themeSettings.displayName || 'Sua revenda' : 'R$ 2.450.000'}</strong>
@@ -599,7 +603,7 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
               </div>
             </section>
             <section className="border-t border-white/10 bg-[#0c0f15] p-3">
-              <div className="mb-2 flex items-center justify-between"><div><span className="text-[7px] font-extrabold uppercase tracking-widest" style={{ color: 'var(--preview-accent)' }}>Curadoria de veículos</span><h4 className="mt-1 text-[11px] font-bold text-white" style={{ fontFamily: 'var(--preview-font)' }}>Destaques do acervo</h4></div><Search className="size-3.5" style={{ color: 'var(--preview-accent)' }} /></div>
+              <div className="mb-2 flex items-center justify-between"><div><span className="text-[7px] font-extrabold uppercase tracking-widest" style={{ color: 'var(--preview-accent)' }}>Os mais vistos</span><h4 className="mt-1 text-[11px] font-bold text-white" style={{ fontFamily: 'var(--preview-font)' }}>Destaques do estoque</h4></div><Search className="size-3.5" style={{ color: 'var(--preview-accent)' }} /></div>
               <div className="grid grid-cols-2 gap-2">
                 {['Porsche 911 GT3 RS', 'BMW M4 Competition'].map((vehicle, index) => (
                   <article key={vehicle} className="overflow-hidden border border-white/10 bg-[#11141b]" style={cornerStyle}>
@@ -614,7 +618,7 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
           <section className="p-3 sm:p-4">
             <div className="mb-2 flex items-end justify-between gap-2 border-b border-white/10 pb-2">
               <div><span className="text-[7px] font-extrabold uppercase tracking-widest" style={{ color: 'var(--preview-accent)' }}>Porsche · 2024/2024</span><h3 className="mt-1 text-base font-extrabold text-white sm:text-lg" style={{ fontFamily: 'var(--preview-font)' }}>911 GT3 RS <span style={{ color: 'var(--preview-accent)' }}>Weissach</span></h3></div>
-              <span className="text-right text-[7px] text-[#9ba5b8]">ODÔMETRO<strong className="block text-[9px] text-white">2.400 km</strong></span>
+              <span className="text-right text-[7px] text-[#9ba5b8]">QUILOMETRAGEM<strong className="block text-[9px] text-white">2.400 km</strong></span>
             </div>
             <div className="relative min-h-36 border bg-cover bg-center sm:min-h-48" style={{ ...cornerStyle, borderColor: 'color-mix(in srgb, var(--preview-accent) 30%, transparent)', backgroundImage: `linear-gradient(0deg, rgba(5,7,10,.55), transparent 60%), url("${sampleVehicleImage}")` }}>
               <span className="absolute bottom-2 right-2 rounded bg-black/65 px-2 py-1 text-[7px] text-white">1 de 8 fotos</span>
@@ -628,10 +632,10 @@ function ThemePreviewCustom({ themeSettings }: { themeSettings: BrandingSettings
                 </div>
               </article>
               <article className="border border-white/10 bg-[#11141b] p-2.5" style={cornerStyle}>
-                <span className="text-[7px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--preview-accent)' }}>Valor para venda</span>
+                <span className="text-[7px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--preview-accent)' }}>Preço do veículo</span>
                 <strong className="mt-1 block text-base" style={{ color: 'var(--preview-accent)' }}>R$ 2.450.000</strong>
-                <span className="mt-2 flex min-h-7 items-center justify-center gap-1 px-2 text-[7px] font-bold" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)', color: 'var(--preview-primary-foreground)' }}><MessageCircle className="size-3" /> Falar com concierge</span>
-                <span className="mt-2 block text-[7px] text-[#9ba5b8]">Simulação Private Banking</span>
+                <span className="mt-2 flex min-h-7 items-center justify-center gap-1 px-2 text-[7px] font-bold text-white" style={{ ...cornerStyle, backgroundColor: 'var(--preview-primary)', color: '#fff' }}><MessageCircle className="size-3" /> Fale com a loja</span>
+                <span className="mt-2 block text-[7px] text-[#9ba5b8]">Consulte condições de pagamento</span>
               </article>
             </div>
           </section>

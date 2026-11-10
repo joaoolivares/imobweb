@@ -840,8 +840,8 @@ function OnyxShowroom({ store, vehicles, basePath, inventoryMode = 'featured' }:
             <Rich as="h1" html={copy.heroTitle} text={'Uma nova experiência para encontrar seu próximo carro.'} />
             <Rich as="p" html={copy.heroDescription} text={store.content.description || `Explore o acervo da ${store.displayName} e converse diretamente com a equipe.`} />
             <div className="onyx-hero-actions">
-              <a href="#estoque" className="onyx-button-primary">Explorar acervo <ArrowRight className="size-4" /></a>
-              {contactLink && <a href={contactLink} target="_blank" rel="noreferrer" className="onyx-button-secondary"><MessageCircle className="size-4" /> Concierge</a>}
+              <a href="#estoque" className="onyx-button-primary">Ver estoque <ArrowRight className="size-4" /></a>
+              {contactLink && <a href={contactLink} target="_blank" rel="noreferrer" className="onyx-button-secondary"><MessageCircle className="size-4" /> Falar no WhatsApp</a>}
             </div>
           </div>
           <Link
@@ -874,7 +874,7 @@ function OnyxShowroom({ store, vehicles, basePath, inventoryMode = 'featured' }:
       <section className="onyx-filter-bar" aria-label="Buscar e filtrar veículos">
         <label><Search className="size-4" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Marca, modelo ou versão" aria-label="Buscar veículo por marca, modelo ou versão" /></label>
         <label className="onyx-brand-filter"><span>Marca</span><select value={brandFilter} onChange={event => setBrandFilter(event.target.value)} aria-label="Filtrar por marca"><option value="">Todas as marcas</option>{brands.map(brand => <option key={brand} value={brand}>{brand}</option>)}</select></label>
-        <a href="#estoque" className="onyx-button-primary"><Search className="size-4" /><span>Buscar acervo</span></a>
+        <a href="#estoque" className="onyx-button-primary"><Search className="size-4" /><span>Buscar estoque</span></a>
       </section>
 
       <section id="estoque" className="onyx-inventory">
@@ -1010,7 +1010,7 @@ function OnyxVehicleDetail({ store, vehicle, relatedVehicles, basePath }: Vehicl
           <aside className="onyx-purchase-column">
             <article className="onyx-purchase-panel">
               <span className="onyx-eyebrow">Valor anunciado</span><strong className="onyx-price">{currency(vehicle.price)}</strong>
-              {contactLink ? <a href={contactLink} target="_blank" rel="noreferrer" className="onyx-button-primary"><MessageCircle className="size-4" /> Falar com a loja pelo WhatsApp</a> : <a href={store.content.phone ? `tel:${store.content.phone.replace(/[^\d+]/g, '')}` : `${basePath}/#contato`} className="onyx-button-primary"><Phone className="size-4" /> Fale com a loja</a>}
+              {contactLink ? <a href={contactLink} target="_blank" rel="noreferrer" className="onyx-button-primary"><MessageCircle className="size-4" /> Falar no WhatsApp</a> : <a href={store.content.phone ? `tel:${store.content.phone.replace(/[^\d+]/g, '')}` : `${basePath}/#contato`} className="onyx-button-primary"><Phone className="size-4" /> Fale com a loja</a>}
               <Rich as="p" html={copy.vehicleContactNote} text={'Consulte disponibilidade e condições diretamente com a loja.'} />
             </article>
             <article className="onyx-detail-panel onyx-detail-finance">
