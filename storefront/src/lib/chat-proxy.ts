@@ -6,7 +6,9 @@ export async function forwardChatRequest(
   resource: 'sessions' | 'messages'
 ) {
   const headers = new Headers({ 'Content-Type': 'application/json' });
-  const origin = request.headers.get('origin') || new URL(request.url).origin;
+  const origin = request.headers.get('origin')
+    || (request.method === 'GET' ? request.headers.get('x-storefront-origin') : null)
+    || new URL(request.url).origin;
   const authorization = request.headers.get('authorization');
   if (origin) headers.set('Origin', origin);
   if (authorization) headers.set('Authorization', authorization);

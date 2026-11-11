@@ -44,7 +44,7 @@ export async function getStorefrontData(identifier: string): Promise<StorefrontD
   const layoutResult = await fetchPublic<StorefrontLayout>(`/public/merchants/${encodedIdentifier}/layout`);
   if (layoutResult.response.status === 404) return null;
   if (!layoutResult.response.ok || !layoutResult.data) {
-    throw new Error('Não foi possível carregar a identidade da revenda.');
+    throw new Error(`Não foi possível carregar a identidade da revenda (HTTP ${layoutResult.response.status}).`);
   }
 
   const vehiclesResult = await fetchPublic<StorefrontVehicle[]>(`/public/merchants/${encodedIdentifier}/vehicles`);
@@ -68,7 +68,7 @@ export async function getStorefrontVehicleData(
   ]);
   if (layoutResult.response.status === 404) return null;
   if (!layoutResult.response.ok || !layoutResult.data) {
-    throw new Error('Não foi possível carregar a identidade da revenda.');
+    throw new Error(`Não foi possível carregar a identidade da revenda (HTTP ${layoutResult.response.status}).`);
   }
   if (vehicleResult.response.status === 404) return null;
   if (!vehicleResult.response.ok || !vehicleResult.data) {

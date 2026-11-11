@@ -37,4 +37,5 @@ O tema `autocarro` (padrão) mantém o layout claro original. O tema `onyx` adic
 ```powershell
 npm run lint
 npm run build
+node --experimental-strip-types --test test\chat-proxy.test.mjs
 ```

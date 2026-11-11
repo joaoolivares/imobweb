@@ -110,7 +110,13 @@ export function ChatWidget({ store, basePath }: ChatWidgetProps) {
       if (savedToken) {
         const historyResponse = await fetch(
           `/api/public/merchants/${encodeURIComponent(store.slug)}/chat/messages`,
-          { headers: { Authorization: `Bearer ${savedToken}` }, cache: 'no-store' }
+          {
+            headers: {
+              Authorization: `Bearer ${savedToken}`,
+              'X-Storefront-Origin': window.location.origin,
+            },
+            cache: 'no-store',
+          }
         );
         if (historyResponse.ok) {
           const history = await historyResponse.json() as {
