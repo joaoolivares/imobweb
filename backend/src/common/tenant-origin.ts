@@ -27,11 +27,21 @@ export function normalizeTenantDomain(value: string): string | null {
 export function isAllowedTenantOrigin(
   origin: string | undefined,
   customDomain: string | null | undefined,
-  environment: string | undefined
+  environment: string | undefined,
+  trustedOrigins: string[] = []
 ): boolean {
   if (!origin) return false;
   const url = parseWebOrigin(origin);
   if (!url) return false;
+
+  if (
+    trustedOrigins.some(trustedOrigin => {
+      const trustedUrl = parseWebOrigin(trustedOrigin.trim());
+      return trustedUrl?.origin === url.origin;
+    })
+  ) {
+    return true;
+  }
 
   if (
     environment !== 'production' &&

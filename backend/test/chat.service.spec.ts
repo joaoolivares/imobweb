@@ -105,7 +105,13 @@ describe('ChatService', () => {
       })
     );
     const config = {
-      get: jest.fn((key: string) => (key === 'NODE_ENV' ? 'production' : undefined)),
+      get: jest.fn((key: string) =>
+        key === 'NODE_ENV'
+          ? 'production'
+          : key === 'CORS_ORIGIN'
+            ? 'https://autocarro-54by.onrender.com'
+            : undefined
+      ),
     } as unknown as ConfigService;
     service = new ChatService(
       prisma as unknown as PrismaService,
@@ -134,6 +140,12 @@ describe('ChatService', () => {
     expect(transactionConversationCreate.mock.calls[0][0].data.sessionIdHash).not.toBe(
       result.sessionToken
     );
+  });
+
+  it('allows the configured storefront origin to access a tenant preview chat', async () => {
+    await expect(
+      service.createSession('loja-um', 'https://autocarro-54by.onrender.com')
+    ).resolves.toMatchObject({ status: ChatConversationStatus.ACTIVE });
   });
 
   it('returns tenant-scoped conversation history for a valid session token', async () => {

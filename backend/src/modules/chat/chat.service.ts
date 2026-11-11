@@ -1006,11 +1006,16 @@ export class ChatService {
   }
 
   private assertOrigin(tenant: ChatTenant, origin?: string) {
+    const trustedOrigins = (this.config.get<string>('CORS_ORIGIN') || '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(Boolean);
     if (
       !isAllowedTenantOrigin(
         origin,
         tenant.settings?.customDomain,
-        this.config.get<string>('NODE_ENV')
+        this.config.get<string>('NODE_ENV'),
+        trustedOrigins
       )
     ) {
       throw new ForbiddenException('Chat is not enabled for this origin');
