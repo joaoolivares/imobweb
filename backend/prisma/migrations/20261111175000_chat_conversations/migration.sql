@@ -21,6 +21,8 @@ CREATE TABLE "ChatConversation" (
     CONSTRAINT "ChatConversation_leadId_tenantId_fkey" FOREIGN KEY ("leadId", "tenantId") REFERENCES "Lead"("id", "tenantId") ON DELETE NO ACTION ON UPDATE CASCADE
 );
 
+CREATE UNIQUE INDEX "ChatConversation_id_tenantId_key" ON "ChatConversation"("id", "tenantId");
+
 CREATE TABLE "ChatMessage" (
     "id" TEXT NOT NULL,
     "tenantId" TEXT NOT NULL,
@@ -39,7 +41,6 @@ CREATE TABLE "ChatMessage" (
 );
 
 CREATE UNIQUE INDEX "ChatConversation_tenantId_sessionIdHash_key" ON "ChatConversation"("tenantId", "sessionIdHash");
-CREATE UNIQUE INDEX "ChatConversation_id_tenantId_key" ON "ChatConversation"("id", "tenantId");
 CREATE INDEX "ChatConversation_tenantId_status_updatedAt_idx" ON "ChatConversation"("tenantId", "status", "updatedAt");
 CREATE INDEX "ChatConversation_tenantId_leadId_createdAt_idx" ON "ChatConversation"("tenantId", "leadId", "createdAt");
 CREATE INDEX "ChatMessage_tenantId_conversationId_createdAt_idx" ON "ChatMessage"("tenantId", "conversationId", "createdAt");
