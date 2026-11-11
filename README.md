@@ -33,6 +33,8 @@ As credenciais e chaves padrão do `.env.example` são apenas para desenvolvimen
 
 A API oferece sessões públicas de chat vinculadas ao tenant e usa ferramentas de estoque e CRM no backend. Para respostas com OpenAI, configure `OPENAI_API_KEY` e `AI_PROVIDER=openai`; `CHAT_AI_PROVIDER` pode sobrescrever o provider do chat e `CHAT_AI_MODEL` pode selecionar um modelo diferente. O provider `mock` permanece como padrão de desenvolvimento e não deve ser usado como resposta real de produção.
 
+Uma resposta 429 da OpenAI pode indicar limite de requisições, créditos esgotados ou limite de gasto. Os logs da API incluem o código da OpenAI quando reconhecido; confira o faturamento e os limites do projeto na plataforma OpenAI.
+
 O widget aparece no showroom e nas páginas de veículos, mantém a sessão no navegador e retoma as mensagens persistidas quando o visitante retorna. O visitante pode solicitar a exclusão do histórico no próprio chat. Os limites por minuto podem ser ajustados com `CHAT_SESSION_CREATE_PER_MINUTE`, `CHAT_TENANT_RPM`, `CHAT_SESSION_RPM` e `CHAT_HISTORY_RPM`. As requisições podem vir da origem exata de um domínio próprio já validado e configurado em `TenantSettings.customDomain` ou de uma origem explicitamente listada em `CORS_ORIGIN` (inclua o domínio público da storefront para habilitar previews). CORS não substitui autenticação nem isolamento por tenant.
 
 Para instalar o mesmo atendimento em um site externo, inclua o script servido pela storefront e informe o identificador da loja e a URL pública da API:

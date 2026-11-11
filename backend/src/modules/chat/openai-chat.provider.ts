@@ -21,6 +21,16 @@ type OpenAiResponse = {
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 };
 
+const openAiRateLimitCodes = new Set([
+  'insufficient_quota',
+  'credit_balance_exhausted',
+  'rate_limit_exceeded',
+  'slow_down',
+  'organization_spend_limit_exceeded',
+  'project_spend_limit_exceeded',
+  'organization_usage_limit_exceeded',
+]);
+
 @Injectable()
 export class OpenAiChatProvider implements ChatAIProvider {
   readonly name = 'openai';
@@ -29,7 +39,8 @@ export class OpenAiChatProvider implements ChatAIProvider {
 
   constructor(config: ConfigService) {
     this.apiKey = config.get<string>('OPENAI_API_KEY') || '';
-    this.model = config.get<string>('CHAT_AI_MODEL') || config.get<string>('OPENAI_MODEL') || 'gpt-4o-mini';
+    this.model =
+      config.get<string>('CHAT_AI_MODEL') || config.get<string>('OPENAI_MODEL') || 'gpt-4o-mini';
   }
 
   async complete(input: {
@@ -70,6 +81,27 @@ export class OpenAiChatProvider implements ChatAIProvider {
     });
 
     if (!response.ok) {
+      if (response.status === 429) {
+        const text = await response.text();
+        let body: unknown;
+        try {
+          body = JSON.parse(text);
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error;
+        }
+        if (body && typeof body === 'object' && 'error' in body) {
+          const error = body.error;
+          if (
+            error &&
+            typeof error === 'object' &&
+            'code' in error &&
+            typeof error.code === 'string' &&
+            openAiRateLimitCodes.has(error.code)
+          ) {
+            throw new Error(`OpenAI chat request failed with status 429 code=${error.code}`);
+          }
+        }
+      }
       throw new Error(`OpenAI chat request failed with status ${response.status}`);
     }
 
