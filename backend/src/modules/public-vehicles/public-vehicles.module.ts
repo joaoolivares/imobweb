@@ -7,5 +7,6 @@ import { PublicVehiclesService } from './public-vehicles.service';
   imports: [MediaModule],
   controllers: [PublicVehiclesController],
   providers: [PublicVehiclesService],
+  exports: [PublicVehiclesService],
 })
 export class PublicVehiclesModule {}

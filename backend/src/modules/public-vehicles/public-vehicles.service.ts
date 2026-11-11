@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { MediaType, Prisma, VehicleStatus } from '@prisma/client';
+import { FuelType, MediaType, Prisma, TransmissionType, VehicleStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { StorageProvider, STORAGE_PROVIDER } from '../media/storage-provider';
 import { Inject } from '@nestjs/common';
@@ -31,6 +31,20 @@ const publicVehicleSelect = {
 } satisfies Prisma.VehicleSelect;
 
 type PublicVehicleRecord = Prisma.VehicleGetPayload<{ select: typeof publicVehicleSelect }>;
+
+export interface PublicVehicleChatFilters {
+  brand?: string;
+  model?: string;
+  version?: string;
+  minYear?: number;
+  maxYear?: number;
+  minPrice?: number;
+  maxPrice?: number;
+  minMileage?: number;
+  maxMileage?: number;
+  fuelType?: FuelType;
+  transmission?: TransmissionType;
+}
 
 @Injectable()
 export class PublicVehiclesService {
@@ -122,11 +136,56 @@ export class PublicVehiclesService {
     return this.toPublicVehicle(vehicle);
   }
 
-  private async toPublicVehicle(vehicle: PublicVehicleRecord): Promise<PublicVehicleResponseDto> {
-    await this.prisma.vehicle.update({
-      where: { id_tenantId: { id: vehicle.id, tenantId: vehicle.tenantId } },
-      data: { viewCount: { increment: 1 } },
+  async searchAvailableForChat(
+    tenantId: string,
+    filters: PublicVehicleChatFilters
+  ): Promise<PublicVehicleResponseDto[]> {
+    const where: Prisma.VehicleWhereInput = {
+      tenantId,
+      status: VehicleStatus.AVAILABLE,
+      ...(filters.brand ? { brand: { contains: filters.brand, mode: 'insensitive' } } : {}),
+      ...(filters.model ? { model: { contains: filters.model, mode: 'insensitive' } } : {}),
+      ...(filters.version ? { version: { contains: filters.version, mode: 'insensitive' } } : {}),
+      ...(filters.minYear !== undefined || filters.maxYear !== undefined
+        ? { year: { gte: filters.minYear, lte: filters.maxYear } }
+        : {}),
+      ...(filters.minPrice !== undefined || filters.maxPrice !== undefined
+        ? { price: { gte: filters.minPrice, lte: filters.maxPrice } }
+        : {}),
+      ...(filters.minMileage !== undefined || filters.maxMileage !== undefined
+        ? { mileage: { gte: filters.minMileage, lte: filters.maxMileage } }
+        : {}),
+      ...(filters.fuelType ? { fuelType: filters.fuelType } : {}),
+      ...(filters.transmission ? { transmission: filters.transmission } : {}),
+    };
+    const vehicles = await this.prisma.vehicle.findMany({
+      where,
+      select: publicVehicleSelect,
+      orderBy: [{ viewCount: 'desc' }, { createdAt: 'desc' }],
+      take: 8,
     });
+    return Promise.all(vehicles.map(vehicle => this.toPublicVehicle(vehicle, false)));
+  }
+
+  async findAvailableBySlugForChat(tenantId: string, slug: string): Promise<PublicVehicleResponseDto> {
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { tenantId, publicSlug: slug, status: VehicleStatus.AVAILABLE },
+      select: publicVehicleSelect,
+    });
+    if (!vehicle) throw new NotFoundException('Public vehicle not found');
+    return this.toPublicVehicle(vehicle, false);
+  }
+
+  private async toPublicVehicle(
+    vehicle: PublicVehicleRecord,
+    trackView = true
+  ): Promise<PublicVehicleResponseDto> {
+    if (trackView) {
+      await this.prisma.vehicle.update({
+        where: { id_tenantId: { id: vehicle.id, tenantId: vehicle.tenantId } },
+        data: { viewCount: { increment: 1 } },
+      });
+    }
 
     return {
       slug: vehicle.publicSlug,

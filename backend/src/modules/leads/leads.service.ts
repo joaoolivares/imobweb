@@ -25,6 +25,14 @@ export interface LeadBoardFilters {
   vehicleId?: string;
 }
 
+export interface ChatLeadInput {
+  name: string;
+  phone: string;
+  email?: string;
+  vehicleId?: string;
+  summary?: string;
+}
+
 @Injectable()
 export class LeadsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -150,6 +158,65 @@ export class LeadsService {
         type: LeadActivityType.NOTE,
         content: content.trim(),
       },
+    });
+  }
+
+  async upsertFromChat(tenantId: string, input: ChatLeadInput) {
+    const phone = input.phone.replace(/\D/g, '');
+    if (phone.length < 10 || phone.length > 15) {
+      throw new BadRequestException('A valid phone number is required');
+    }
+    if (input.vehicleId) await this.ensureVehicle(tenantId, input.vehicleId);
+
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${phone}))
+      `;
+      const matches = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "Lead"
+        WHERE "tenantId" = ${tenantId}
+          AND regexp_replace(COALESCE("phone", ''), '[^0-9]', '', 'g') = ${phone}
+        ORDER BY "updatedAt" DESC
+        LIMIT 1
+        FOR UPDATE
+      `;
+      const summary = input.summary?.trim().slice(0, 2000) || undefined;
+      const details = {
+        name: input.name.trim(),
+        ...(input.email ? { email: input.email.trim().toLowerCase() } : {}),
+        ...(input.vehicleId ? { vehicleId: input.vehicleId } : {}),
+        ...(summary ? { message: summary } : {}),
+      };
+
+      const lead = matches[0]
+        ? await tx.lead.update({
+            where: { id: matches[0].id },
+            data: details,
+          })
+        : await tx.lead.create({
+            data: {
+              tenantId,
+              ...details,
+              phone: input.phone.trim(),
+              source: 'CHATBOT',
+              status: LeadStatus.NEW,
+              needsAction: true,
+              position: LeadsService.topPosition(),
+            },
+          });
+
+      if (summary) {
+        await tx.leadActivity.create({
+          data: {
+            leadId: lead.id,
+            tenantId,
+            type: LeadActivityType.NOTE,
+            content: summary,
+          },
+        });
+      }
+      return lead;
     });
   }
 

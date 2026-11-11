@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ChatWidget } from './chat-widget';
 import {
   ArrowLeft,
   ArrowRight,
@@ -1033,15 +1034,17 @@ function OnyxVehicleDetail({ store, vehicle, relatedVehicles, basePath }: Vehicl
 }
 
 export function Showroom(props: ShowroomProps) {
-  return props.store.branding.themeName === 'onyx'
+  const storefront = props.store.branding.themeName === 'onyx'
     ? <OnyxShowroom {...props} />
     : <StandardShowroom {...props} />;
+  return <>{storefront}<ChatWidget store={props.store} basePath={props.basePath} /></>;
 }
 
 export function StorefrontVehicleDetail(props: VehicleDetailProps) {
-  return props.store.branding.themeName === 'onyx'
+  const storefront = props.store.branding.themeName === 'onyx'
     ? <OnyxVehicleDetail {...props} />
     : <StandardStorefrontVehicleDetail {...props} />;
+  return <>{storefront}<ChatWidget store={props.store} basePath={props.basePath} /></>;
 }
 
 export function StorefrontPreview() {

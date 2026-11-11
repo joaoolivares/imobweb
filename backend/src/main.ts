@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -7,6 +7,8 @@ import helmet from 'helmet';
 import { join } from 'node:path';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
+import { parseWebOrigin } from './common/tenant-origin';
+import { PrismaService } from './database/prisma.service';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -27,9 +29,48 @@ async function bootstrap() {
     })
   );
 
-  const corsOrigin = process.env.CORS_ORIGIN;
+  const allowedOrigins = (configService.get<string>('CORS_ORIGIN') || '')
+    .split(',')
+    .map(origin => origin.trim())
+    .filter(Boolean);
+  const prisma = app.get(PrismaService);
+  const logger = new Logger('CorsOrigin');
   app.enableCors({
-    origin: corsOrigin ? corsOrigin.split(',') : process.env.NODE_ENV !== 'production',
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      const parsed = parseWebOrigin(origin);
+      if (!parsed || (process.env.NODE_ENV === 'production' && parsed.protocol !== 'https:')) {
+        callback(null, false);
+        return;
+      }
+      if (
+        process.env.NODE_ENV !== 'production' &&
+        ['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname)
+      ) {
+        callback(null, true);
+        return;
+      }
+
+      void prisma.tenantSettings
+        .findFirst({
+          where: {
+            customDomain: {
+              equals: parsed.hostname,
+              mode: 'insensitive',
+            },
+          },
+          select: { id: true },
+        })
+        .then(settings => callback(null, Boolean(settings)))
+        .catch(error => {
+          logger.error(`Could not validate CORS origin ${origin}: ${String(error)}`);
+          callback(error, false);
+        });
+    },
   });
 
   const config = new DocumentBuilder()

@@ -29,7 +29,12 @@ As credenciais e chaves padrão do `.env.example` são apenas para desenvolvimen
 - Render: o [render.yaml](./render.yaml) (Blueprint) cria o Postgres e o web service Docker (`backend/Dockerfile`, target `production`), roda `prisma migrate deploy` no pre-deploy e usa `/health`. Preencha no painel: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `MARKETPLACE_CREDENTIALS_KEY`, `CORS_ORIGIN` e, se aplic�vel, `OPENAI_API_KEY`.
 
 
+### Chat do Autocarro IA
+
+A API oferece sessões públicas de chat vinculadas ao tenant e usa ferramentas de estoque e CRM no backend. Para respostas com OpenAI, configure `OPENAI_API_KEY` e `AI_PROVIDER=openai`; `CHAT_AI_PROVIDER` pode sobrescrever o provider do chat e `CHAT_AI_MODEL` pode selecionar um modelo diferente. O provider `mock` permanece como padrão de desenvolvimento e não deve ser usado como resposta real de produção.
+
+O widget aparece no showroom e nas páginas de veículos, mantém a sessão no navegador e retoma as mensagens persistidas quando o visitante retorna. Os limites por minuto podem ser ajustados com `CHAT_SESSION_CREATE_PER_MINUTE`, `CHAT_TENANT_RPM`, `CHAT_SESSION_RPM` e `CHAT_HISTORY_RPM`. As requisições precisam vir da origem exata de um domínio próprio já validado e configurado em `TenantSettings.customDomain`; CORS não substitui autenticação nem isolamento por tenant.
+
 ### Validar as imagens de produ��o localmente
 
 `docker compose -f docker-compose.prod.yml up --build` sobe Postgres, api, bff, frontend e storefront com os mesmos targets `production` usados no Render. No Render, preencha as URLs p�blicas: `NEXT_PUBLIC_API_BASE_URL`/`NEXT_PUBLIC_BFF_BASE_URL` (frontend, lidas na inicialização), `API_BASE_URL` (bff), `STOREFRONT_API_URL` (storefront) e `CORS_ORIGIN` (api/bff, com as URLs do frontend e storefront).
-

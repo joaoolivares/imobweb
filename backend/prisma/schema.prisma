@@ -27,6 +27,8 @@ model Tenant {
   marketplacePublications MarketplacePublication[]
   settings                TenantSettings?
   memberships             TenantMembership[]
+  conversations           ChatConversation[]
+  chatRateLimitBuckets    ChatRateLimitBucket[]
 
   @@index([name])
   @@index([slug])
@@ -168,27 +170,29 @@ model VehicleSale {
 }
 
 model Lead {
-  id              String         @id @default(uuid())
+  id              String             @id @default(uuid())
   tenantId        String
   vehicleId       String?
   name            String
   phone           String?
   email           String?
   message         String?
-  source          String         @default("DASHBOARD")
-  status          LeadStatus     @default(NEW)
-  needsAction     Boolean        @default(true)
-  position        Float          @default(0)
+  source          String             @default("DASHBOARD")
+  status          LeadStatus         @default(NEW)
+  needsAction     Boolean            @default(true)
+  position        Float              @default(0)
   visitAt         DateTime?
   proposalAmount  Int?
   lostReason      String?
-  statusChangedAt DateTime       @default(now())
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  vehicle         Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  statusChangedAt DateTime           @default(now())
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  vehicle         Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
   activities      LeadActivity[]
+  conversations   ChatConversation[]
 
+  @@unique([id, tenantId])
   @@index([tenantId, status, createdAt])
   @@index([tenantId, needsAction, createdAt])
   @@index([tenantId, status, position])
@@ -210,9 +214,78 @@ model LeadActivity {
   @@index([tenantId, createdAt])
 }
 
+model ChatConversation {
+  id                  String                 @id @default(uuid())
+  tenantId            String
+  leadId              String?
+  sessionIdHash       String
+  status              ChatConversationStatus @default(ACTIVE)
+  summary             String?
+  assignedUserId      String?
+  transferredAt       DateTime?
+  finishedAt          DateTime?
+  processingMessageId String?
+  processingStartedAt DateTime?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  tenant              Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead                Lead?                  @relation(fields: [leadId, tenantId], references: [id, tenantId], onDelete: NoAction)
+  messages            ChatMessage[]
+
+  @@unique([tenantId, sessionIdHash])
+  @@unique([id, tenantId])
+  @@index([tenantId, status, updatedAt])
+  @@index([tenantId, leadId, createdAt])
+}
+
+model ChatMessage {
+  id                 String            @id @default(uuid())
+  tenantId           String
+  conversationId     String
+  author             ChatMessageAuthor
+  content            String
+  metadata           Json?
+  provider           String?
+  providerResponseId String?
+  promptTokens       Int?
+  completionTokens   Int?
+  clientMessageId    String?
+  replyToMessageId   String?
+  createdAt          DateTime          @default(now())
+  conversation       ChatConversation  @relation(fields: [conversationId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([tenantId, conversationId, clientMessageId])
+  @@index([tenantId, conversationId, createdAt])
+  @@index([tenantId, conversationId, replyToMessageId])
+}
+
+model ChatRateLimitBucket {
+  tenantId     String
+  key          String
+  windowStart  DateTime
+  requestCount Int      @default(0)
+  updatedAt    DateTime @updatedAt
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, key])
+}
+
 enum LeadActivityType {
   STATUS_CHANGE
   NOTE
+}
+
+enum ChatConversationStatus {
+  ACTIVE
+  TRANSFERRED
+  FINISHED
+}
+
+enum ChatMessageAuthor {
+  CLIENT
+  AGENT
+  SELLER
+  SYSTEM
 }
 
 enum LeadStatus {
