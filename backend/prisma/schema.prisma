@@ -45,6 +45,7 @@ model User {
   tenantId     String
   tenant       Tenant             @relation(fields: [tenantId], references: [id])
   memberships  TenantMembership[]
+  chatMessages ChatMessage[]
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
@@ -253,10 +254,13 @@ model ChatMessage {
   replyToMessageId   String?
   createdAt          DateTime          @default(now())
   conversation       ChatConversation  @relation(fields: [conversationId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  authorUserId       String?
+  authorUser         User?             @relation(fields: [authorUserId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, conversationId, clientMessageId])
   @@index([tenantId, conversationId, createdAt])
   @@index([tenantId, conversationId, replyToMessageId])
+  @@index([authorUserId])
 }
 
 model ChatRateLimitBucket {

@@ -105,6 +105,7 @@ a {
 .store-chat-form button { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 9px; background: var(--store-primary, #1264a3); color: var(--store-primary-foreground, #fff); cursor: pointer; }
 .store-chat-form button:disabled { cursor: not-allowed; opacity: .48; }
 .store-chat-disclaimer { margin: 0; padding: 0 12px 9px; background: #fff; color: #8a93a1; font-size: 9px; text-align: center; }
+.store-chat-delete { align-self: center; padding: 0 0 8px; border: 0; background: #fff; color: #7a8492; cursor: pointer; font: inherit; font-size: 9px; text-decoration: underline; }
 @media (max-width: 520px) { .store-chat-widget { right: 12px; bottom: max(78px, calc(env(safe-area-inset-bottom) + 68px)); } .store-chat-panel { position: fixed; right: 12px; bottom: max(140px, calc(env(safe-area-inset-bottom) + 132px)); width: calc(100vw - 24px); height: min(590px, calc(100dvh - 180px)); } }
 
 .showroom-hero { position: relative; display: flex; min-height: clamp(410px, 50vw, 590px); align-items: center; overflow: hidden; background: #252a30; color: #fff; }

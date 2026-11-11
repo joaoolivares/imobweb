@@ -5,6 +5,7 @@ import { LeadsService } from '../src/modules/leads/leads.service';
 import { PublicVehiclesService } from '../src/modules/public-vehicles/public-vehicles.service';
 import { ChatAIProvider, ChatCompletionMessage } from '../src/modules/chat/chat-ai-provider';
 import { ChatService } from '../src/modules/chat/chat.service';
+import { Role } from '../src/modules/users/roles.enum';
 
 describe('ChatService', () => {
   const tenant = {
@@ -46,7 +47,9 @@ describe('ChatService', () => {
       chatConversation: {
         create: transactionConversationCreate,
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      chatRateLimitBucket: { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) },
       chatMessage: {
         create: jest.fn(async ({ data }) => {
           const created = {
@@ -64,16 +67,26 @@ describe('ChatService', () => {
       chatConversation: {
         create: jest.fn().mockResolvedValue(conversation),
         findUnique: jest.fn().mockResolvedValue(conversation),
+        findFirst: jest.fn().mockResolvedValue(conversation),
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: tx.chatConversation.deleteMany,
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      chatRateLimitBucket: tx.chatRateLimitBucket,
       chatMessage: {
         create: tx.chatMessage.create,
         findFirst: jest.fn(async ({ where }) => {
           if (where.clientMessageId) {
-            return storedMessages.find(message => message.clientMessageId === where.clientMessageId) ?? null;
+            return (
+              storedMessages.find(message => message.clientMessageId === where.clientMessageId) ??
+              null
+            );
           }
           if (where.replyToMessageId) {
-            return storedMessages.find(message => message.replyToMessageId === where.replyToMessageId) ?? null;
+            return (
+              storedMessages.find(message => message.replyToMessageId === where.replyToMessageId) ??
+              null
+            );
           }
           return null;
         }),
@@ -92,15 +105,16 @@ describe('ChatService', () => {
       })
     );
     const config = {
-      get: jest.fn((key: string) =>
-        key === 'NODE_ENV' ? 'production' : undefined
-      ),
+      get: jest.fn((key: string) => (key === 'NODE_ENV' ? 'production' : undefined)),
     } as unknown as ConfigService;
     service = new ChatService(
       prisma as unknown as PrismaService,
       config,
       provider,
-      { searchAvailableForChat: jest.fn(), findAvailableBySlugForChat: jest.fn() } as unknown as PublicVehiclesService,
+      {
+        searchAvailableForChat: jest.fn(),
+        findAvailableBySlugForChat: jest.fn(),
+      } as unknown as PublicVehiclesService,
       { upsertFromChat: jest.fn() } as unknown as LeadsService
     );
   });
@@ -117,8 +131,9 @@ describe('ChatService', () => {
         }),
       })
     );
-    expect(transactionConversationCreate.mock.calls[0][0].data.sessionIdHash)
-      .not.toBe(result.sessionToken);
+    expect(transactionConversationCreate.mock.calls[0][0].data.sessionIdHash).not.toBe(
+      result.sessionToken
+    );
   });
 
   it('returns tenant-scoped conversation history for a valid session token', async () => {
@@ -154,6 +169,69 @@ describe('ChatService', () => {
       service.createSession('loja-um', 'https://attacker.example')
     ).rejects.toMatchObject({ status: 403 });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('deletes only the conversation matching the tenant and opaque session token', async () => {
+    const result = await service.deleteSession(
+      'loja-um',
+      'https://loja-um.example',
+      `Bearer ${'d'.repeat(43)}`
+    );
+
+    expect(result).toEqual({ deleted: true });
+    expect(prisma.chatConversation.deleteMany).toHaveBeenCalledWith({
+      where: {
+        id: conversation.id,
+        tenantId: tenant.id,
+      },
+    });
+    expect(prisma.chatRateLimitBucket.deleteMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: tenant.id,
+        key: { in: [`history:${conversation.id}`, `message-conversation:${conversation.id}`] },
+      },
+    });
+  });
+
+  it('claims transferred conversations and persists seller replies with the current user', async () => {
+    const user = {
+      id: 'seller-1',
+      name: 'Vendedor Um',
+      email: 'seller@example.com',
+      tenantId: tenant.id,
+      role: Role.SELLER,
+      idSeller: tenant.id,
+    };
+    prisma.chatConversation.findFirst
+      .mockResolvedValueOnce({
+        status: ChatConversationStatus.TRANSFERRED,
+        assignedUserId: null,
+      })
+      .mockResolvedValueOnce(conversation)
+      .mockResolvedValueOnce({
+        status: ChatConversationStatus.TRANSFERRED,
+        assignedUserId: user.id,
+      })
+      .mockResolvedValueOnce(conversation);
+
+    await service.claimConversation(user, conversation.id);
+    await service.replyAsSeller(user, conversation.id, 'Olá, posso ajudar.');
+
+    expect(prisma.chatConversation.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: ChatConversationStatus.TRANSFERRED,
+          OR: [{ assignedUserId: null }, { assignedUserId: user.id }],
+        }),
+      })
+    );
+    expect(storedMessages).toContainEqual(
+      expect.objectContaining({
+        author: ChatMessageAuthor.SELLER,
+        authorUserId: user.id,
+        content: 'Olá, posso ajudar.',
+      })
+    );
   });
 
   it('persists client and agent messages and returns the provider reply', async () => {
@@ -282,7 +360,10 @@ describe('ChatService', () => {
       })
       .mockResolvedValueOnce({
         responseId: 'response-2',
-        message: { role: 'assistant', content: 'Qual é seu nome e telefone para eu registrar o interesse?' },
+        message: {
+          role: 'assistant',
+          content: 'Qual é seu nome e telefone para eu registrar o interesse?',
+        },
         promptTokens: 30,
         completionTokens: 12,
       });
@@ -293,16 +374,17 @@ describe('ChatService', () => {
       prisma as unknown as PrismaService,
       config,
       makeProvider(complete),
-      { searchAvailableForChat: jest.fn(), findAvailableBySlugForChat: jest.fn() } as unknown as PublicVehiclesService,
+      {
+        searchAvailableForChat: jest.fn(),
+        findAvailableBySlugForChat: jest.fn(),
+      } as unknown as PublicVehiclesService,
       { upsertFromChat } as unknown as LeadsService
     );
 
-    await service.sendMessage(
-      'loja-um',
-      'https://loja-um.example',
-      `Bearer ${'c'.repeat(43)}`,
-      { clientMessageId: '33333333-3333-4333-8333-333333333333', content: 'Tenho interesse em um carro.' }
-    );
+    await service.sendMessage('loja-um', 'https://loja-um.example', `Bearer ${'c'.repeat(43)}`, {
+      clientMessageId: '33333333-3333-4333-8333-333333333333',
+      content: 'Tenho interesse em um carro.',
+    });
 
     expect(upsertFromChat).not.toHaveBeenCalled();
     const secondCallMessages = complete.mock.calls[1][0].messages as ChatCompletionMessage[];

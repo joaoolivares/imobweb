@@ -33,7 +33,23 @@ As credenciais e chaves padrão do `.env.example` são apenas para desenvolvimen
 
 A API oferece sessões públicas de chat vinculadas ao tenant e usa ferramentas de estoque e CRM no backend. Para respostas com OpenAI, configure `OPENAI_API_KEY` e `AI_PROVIDER=openai`; `CHAT_AI_PROVIDER` pode sobrescrever o provider do chat e `CHAT_AI_MODEL` pode selecionar um modelo diferente. O provider `mock` permanece como padrão de desenvolvimento e não deve ser usado como resposta real de produção.
 
-O widget aparece no showroom e nas páginas de veículos, mantém a sessão no navegador e retoma as mensagens persistidas quando o visitante retorna. Os limites por minuto podem ser ajustados com `CHAT_SESSION_CREATE_PER_MINUTE`, `CHAT_TENANT_RPM`, `CHAT_SESSION_RPM` e `CHAT_HISTORY_RPM`. As requisições precisam vir da origem exata de um domínio próprio já validado e configurado em `TenantSettings.customDomain`; CORS não substitui autenticação nem isolamento por tenant.
+O widget aparece no showroom e nas páginas de veículos, mantém a sessão no navegador e retoma as mensagens persistidas quando o visitante retorna. O visitante pode solicitar a exclusão do histórico no próprio chat. Os limites por minuto podem ser ajustados com `CHAT_SESSION_CREATE_PER_MINUTE`, `CHAT_TENANT_RPM`, `CHAT_SESSION_RPM` e `CHAT_HISTORY_RPM`. As requisições precisam vir da origem exata de um domínio próprio já validado e configurado em `TenantSettings.customDomain`; CORS não substitui autenticação nem isolamento por tenant.
+
+Para instalar o mesmo atendimento em um site externo, inclua o script servido pela storefront e informe o identificador da loja e a URL pública da API:
+
+```html
+<script
+  src="https://URL-PUBLICA-DA-STOREFRONT/chat-widget.v1.js"
+  data-merchant="slug-da-loja"
+  data-api-base="https://URL-PUBLICA-DA-API"
+  data-color="#1264a3"
+  defer
+></script>
+```
+
+O site de instalação deve usar HTTPS e corresponder exatamente ao domínio próprio previamente validado e cadastrado na loja. A equipe deve configurar DNS/TLS e o domínio na plataforma antes de distribuir o snippet. O script comunica diretamente com a API, sem segredo no navegador; a API continua validando origem, sessão e tenant em cada operação. Em ambiente local, também pode ser carregado como `/chat-widget.js`.
+
+Vendedores acessam **Conversas do chat** no painel para assumir atendimentos transferidos, responder e finalizar. O histórico fica vinculado ao tenant e é removido quando o visitante usa **Excluir histórico** ou quando o tenant é removido. A configuração de provider mock é apenas para desenvolvimento; configure provider real em produção.
 
 ### Validar as imagens de produ��o localmente
 

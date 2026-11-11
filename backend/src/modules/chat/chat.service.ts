@@ -13,11 +13,21 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ChatConversationStatus, ChatMessageAuthor, FuelType, TransmissionType } from '@prisma/client';
+import {
+  ChatConversationStatus,
+  ChatMessageAuthor,
+  FuelType,
+  TransmissionType,
+} from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { isAllowedTenantOrigin, normalizeTenantDomain } from '../../common/tenant-origin';
 import { LeadsService } from '../leads/leads.service';
-import { PublicVehiclesService, PublicVehicleChatFilters } from '../public-vehicles/public-vehicles.service';
+import {
+  PublicVehiclesService,
+  PublicVehicleChatFilters,
+} from '../public-vehicles/public-vehicles.service';
+import { AuthenticatedUser } from '../../common/authenticated-user';
+import { Role } from '../users/roles.enum';
 import {
   CHAT_AI_PROVIDER,
   ChatAIProvider,
@@ -149,7 +159,11 @@ export class ChatService {
   async createSession(identifier: string, origin?: string) {
     const tenant = await this.resolveTenant(identifier);
     this.assertOrigin(tenant, origin);
-    await this.consumeRateLimit(tenant.id, 'session-create', this.getLimit('CHAT_SESSION_CREATE_PER_MINUTE', 12));
+    await this.consumeRateLimit(
+      tenant.id,
+      'session-create',
+      this.getLimit('CHAT_SESSION_CREATE_PER_MINUTE', 12)
+    );
 
     const sessionToken = randomBytes(32).toString('base64url');
     const sessionIdHash = this.hash(sessionToken);
@@ -217,6 +231,191 @@ export class ChatService {
         vehicles: this.readStoredVehicleCards(message.metadata),
       })),
     };
+  }
+
+  async deleteSession(
+    identifier: string,
+    origin: string | undefined,
+    authorization: string | undefined
+  ) {
+    const tenant = await this.resolveTenant(identifier);
+    this.assertOrigin(tenant, origin);
+    const sessionIdHash = this.hash(this.readSessionToken(authorization));
+    const conversation = await this.prisma.chatConversation.findUnique({
+      where: { tenantId_sessionIdHash: { tenantId: tenant.id, sessionIdHash } },
+      select: { id: true },
+    });
+    if (conversation) {
+      await this.prisma.$transaction(async tx => {
+        await tx.chatConversation.deleteMany({
+          where: { id: conversation.id, tenantId: tenant.id },
+        });
+        await tx.chatRateLimitBucket.deleteMany({
+          where: {
+            tenantId: tenant.id,
+            key: { in: [`history:${conversation.id}`, `message-conversation:${conversation.id}`] },
+          },
+        });
+      });
+    }
+    return { deleted: true };
+  }
+
+  async listConversations(tenantId: string, rawStatus?: string) {
+    if (
+      rawStatus &&
+      !Object.values(ChatConversationStatus).includes(rawStatus as ChatConversationStatus)
+    ) {
+      throw new BadRequestException('Conversation status is invalid');
+    }
+    const conversations = await this.prisma.chatConversation.findMany({
+      where: {
+        tenantId,
+        ...(rawStatus ? { status: rawStatus as ChatConversationStatus } : {}),
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        status: true,
+        summary: true,
+        assignedUserId: true,
+        transferredAt: true,
+        createdAt: true,
+        updatedAt: true,
+        lead: { select: { id: true, name: true, phone: true, email: true } },
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { author: true, content: true, createdAt: true },
+        },
+      },
+    });
+    const priority = {
+      [ChatConversationStatus.TRANSFERRED]: 0,
+      [ChatConversationStatus.ACTIVE]: 1,
+      [ChatConversationStatus.FINISHED]: 2,
+    };
+    return conversations.sort(
+      (first, second) =>
+        priority[first.status] - priority[second.status] ||
+        second.updatedAt.getTime() - first.updatedAt.getTime()
+    );
+  }
+
+  async getConversation(tenantId: string, conversationId: string) {
+    const conversation = await this.prisma.chatConversation.findFirst({
+      where: { id: conversationId, tenantId },
+      select: {
+        id: true,
+        status: true,
+        summary: true,
+        assignedUserId: true,
+        transferredAt: true,
+        finishedAt: true,
+        createdAt: true,
+        lead: { select: { id: true, name: true, phone: true, email: true } },
+        messages: {
+          orderBy: { createdAt: 'asc' },
+          take: 200,
+          select: {
+            id: true,
+            author: true,
+            authorUserId: true,
+            content: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+    if (!conversation) throw new NotFoundException('Conversation not found');
+    return conversation;
+  }
+
+  async claimConversation(user: AuthenticatedUser, conversationId: string) {
+    const conversation = await this.prisma.chatConversation.findFirst({
+      where: { id: conversationId, tenantId: user.tenantId },
+      select: { status: true, assignedUserId: true },
+    });
+    if (!conversation) throw new NotFoundException('Conversation not found');
+    if (conversation.status !== ChatConversationStatus.TRANSFERRED) {
+      throw new ConflictException('Only transferred conversations can be claimed');
+    }
+    const claimed = await this.prisma.chatConversation.updateMany({
+      where: {
+        id: conversationId,
+        tenantId: user.tenantId,
+        status: ChatConversationStatus.TRANSFERRED,
+        OR: [{ assignedUserId: null }, { assignedUserId: user.id }],
+      },
+      data: { assignedUserId: user.id, updatedAt: new Date() },
+    });
+    if (claimed.count !== 1)
+      throw new ConflictException('Conversation is already assigned to another seller');
+    return this.getConversation(user.tenantId, conversationId);
+  }
+
+  async replyAsSeller(user: AuthenticatedUser, conversationId: string, rawContent: string) {
+    const content = rawContent.trim();
+    if (!content || content.length > 3000)
+      throw new BadRequestException('Message content is invalid');
+    const conversation = await this.prisma.chatConversation.findFirst({
+      where: { id: conversationId, tenantId: user.tenantId },
+      select: { status: true, assignedUserId: true },
+    });
+    if (!conversation) throw new NotFoundException('Conversation not found');
+    if (
+      conversation.status !== ChatConversationStatus.TRANSFERRED ||
+      conversation.assignedUserId !== user.id
+    ) {
+      throw new ConflictException('Claim the transferred conversation before replying');
+    }
+    await this.prisma.$transaction(async tx => {
+      const current = await tx.chatConversation.updateMany({
+        where: {
+          id: conversationId,
+          tenantId: user.tenantId,
+          status: ChatConversationStatus.TRANSFERRED,
+          assignedUserId: user.id,
+        },
+        data: { updatedAt: new Date() },
+      });
+      if (current.count !== 1) throw new ConflictException('Conversation assignment changed');
+      await tx.chatMessage.create({
+        data: {
+          tenantId: user.tenantId,
+          conversationId,
+          author: ChatMessageAuthor.SELLER,
+          authorUserId: user.id,
+          content,
+          metadata: { sellerName: user.name },
+        },
+      });
+    });
+    return this.getConversation(user.tenantId, conversationId);
+  }
+
+  async finishConversation(user: AuthenticatedUser, conversationId: string) {
+    const result = await this.prisma.chatConversation.updateMany({
+      where: {
+        id: conversationId,
+        tenantId: user.tenantId,
+        status: ChatConversationStatus.TRANSFERRED,
+        ...(user.role === Role.OWNER || user.role === Role.ADMIN
+          ? {}
+          : { assignedUserId: user.id }),
+      },
+      data: { status: ChatConversationStatus.FINISHED, finishedAt: new Date() },
+    });
+    if (result.count !== 1) {
+      const exists = await this.prisma.chatConversation.findFirst({
+        where: { id: conversationId, tenantId: user.tenantId },
+        select: { id: true },
+      });
+      if (!exists) throw new NotFoundException('Conversation not found');
+      throw new ConflictException('Only an assigned seller or manager can finish the conversation');
+    }
+    return this.getConversation(user.tenantId, conversationId);
   }
 
   async sendMessage(
@@ -368,7 +567,8 @@ export class ChatService {
     const messages: ChatCompletionMessage[] = [
       { role: 'system', content: this.systemPrompt(tenant) },
       ...history.reverse().map(message => ({
-        role: message.author === ChatMessageAuthor.CLIENT ? 'user' as const : 'assistant' as const,
+        role:
+          message.author === ChatMessageAuthor.CLIENT ? ('user' as const) : ('assistant' as const),
         content: message.content,
       })),
     ];
@@ -388,7 +588,9 @@ export class ChatService {
         this.logger.error(
           `Chat provider failed provider=${this.provider.name} tenant=${tenant.id} conversation=${conversationId}: ${String(error)}`
         );
-        throw new BadGatewayException('O atendimento está temporariamente indisponível. Tente novamente.');
+        throw new BadGatewayException(
+          'O atendimento está temporariamente indisponível. Tente novamente.'
+        );
       }
       providerResponseId = result.responseId ?? providerResponseId;
       promptTokens += result.promptTokens ?? 0;
@@ -397,7 +599,8 @@ export class ChatService {
       const calls = result.message.toolCalls ?? [];
       if (!calls.length) {
         const content = result.message.content?.trim();
-        if (!content) throw new BadGatewayException('O provedor de atendimento retornou uma resposta vazia.');
+        if (!content)
+          throw new BadGatewayException('O provedor de atendimento retornou uma resposta vazia.');
         return this.saveAgentReply({
           tenantId: tenant.id,
           conversationId,
@@ -474,18 +677,43 @@ export class ChatService {
     switch (name) {
       case 'buscar_veiculos': {
         this.assertAllowedKeys(args, [
-          'brand', 'model', 'version', 'minYear', 'maxYear', 'minPrice', 'maxPrice',
-          'minMileage', 'maxMileage', 'fuelType', 'transmission',
+          'brand',
+          'model',
+          'version',
+          'minYear',
+          'maxYear',
+          'minPrice',
+          'maxPrice',
+          'minMileage',
+          'maxMileage',
+          'fuelType',
+          'transmission',
         ]);
         const brand = this.optionalString(args, 'brand', 100);
         const model = this.optionalString(args, 'model', 100);
         const version = this.optionalString(args, 'version', 120);
-        const minYear = this.optionalNumber(args, 'minYear', { min: 1950, max: 2100, integer: true });
-        const maxYear = this.optionalNumber(args, 'maxYear', { min: 1950, max: 2100, integer: true });
+        const minYear = this.optionalNumber(args, 'minYear', {
+          min: 1950,
+          max: 2100,
+          integer: true,
+        });
+        const maxYear = this.optionalNumber(args, 'maxYear', {
+          min: 1950,
+          max: 2100,
+          integer: true,
+        });
         const minPrice = this.optionalNumber(args, 'minPrice', { min: 0, max: 21_474_836.47 });
         const maxPrice = this.optionalNumber(args, 'maxPrice', { min: 0, max: 21_474_836.47 });
-        const minMileage = this.optionalNumber(args, 'minMileage', { min: 0, max: 2_000_000, integer: true });
-        const maxMileage = this.optionalNumber(args, 'maxMileage', { min: 0, max: 2_000_000, integer: true });
+        const minMileage = this.optionalNumber(args, 'minMileage', {
+          min: 0,
+          max: 2_000_000,
+          integer: true,
+        });
+        const maxMileage = this.optionalNumber(args, 'maxMileage', {
+          min: 0,
+          max: 2_000_000,
+          integer: true,
+        });
         if (
           (minYear !== undefined && maxYear !== undefined && minYear > maxYear) ||
           (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) ||
@@ -494,7 +722,11 @@ export class ChatService {
           throw new BadGatewayException('O agente produziu intervalos de busca inválidos.');
         }
         const fuelType = this.optionalEnum(args, 'fuelType', Object.values(FuelType));
-        const transmission = this.optionalEnum(args, 'transmission', Object.values(TransmissionType));
+        const transmission = this.optionalEnum(
+          args,
+          'transmission',
+          Object.values(TransmissionType)
+        );
         const filters: PublicVehicleChatFilters = {
           ...(brand ? { brand } : {}),
           ...(model ? { model } : {}),
@@ -517,7 +749,9 @@ export class ChatService {
           vehicles: displayedVehicles.map(vehicle => ({
             ...vehicle,
             photos: vehicle.photos.slice(0, 3),
-            publicUrl: domain ? `https://${domain}/veiculos/${encodeURIComponent(vehicle.slug)}` : null,
+            publicUrl: domain
+              ? `https://${domain}/veiculos/${encodeURIComponent(vehicle.slug)}`
+              : null,
           })),
         };
       }
@@ -530,7 +764,9 @@ export class ChatService {
         return {
           ...vehicle,
           photos: vehicle.photos.slice(0, 6),
-          publicUrl: domain ? `https://${domain}/veiculos/${encodeURIComponent(vehicle.slug)}` : null,
+          publicUrl: domain
+            ? `https://${domain}/veiculos/${encodeURIComponent(vehicle.slug)}`
+            : null,
         };
       }
       case 'consultar_condicoes_comerciais':
@@ -546,7 +782,9 @@ export class ChatService {
           knownVehicleSlugs
         );
       default:
-        this.logger.warn(`Unsupported chat tool requested provider=${this.provider.name} tenant=${tenant.id} tool=${name}`);
+        this.logger.warn(
+          `Unsupported chat tool requested provider=${this.provider.name} tenant=${tenant.id} tool=${name}`
+        );
         throw new BadGatewayException('O agente solicitou uma operação não permitida.');
     }
   }
@@ -575,8 +813,7 @@ export class ChatService {
     const phoneDigits = phone.replace(/\D/g, '');
     const providedPhone =
       phoneDigits.length >= 10 &&
-      (transcriptDigits.includes(phoneDigits) ||
-        transcriptDigits.includes(phoneDigits.slice(-11)));
+      (transcriptDigits.includes(phoneDigits) || transcriptDigits.includes(phoneDigits.slice(-11)));
     if (!providedName || !providedPhone) {
       return {
         registered: false,
@@ -622,7 +859,9 @@ export class ChatService {
       },
     });
     if (linked.count !== 1) {
-      throw new ConflictException('Lead was saved but could not be linked to the active conversation');
+      throw new ConflictException(
+        'Lead was saved but could not be linked to the active conversation'
+      );
     }
     return { registered: true };
   }
@@ -647,7 +886,11 @@ export class ChatService {
     };
   }
 
-  private async transferToSeller(tenantId: string, conversationId: string, clientMessageId: string) {
+  private async transferToSeller(
+    tenantId: string,
+    conversationId: string,
+    clientMessageId: string
+  ) {
     const result = await this.prisma.$transaction(async tx => {
       const updated = await tx.chatConversation.updateMany({
         where: {
@@ -669,7 +912,8 @@ export class ChatService {
           tenantId,
           conversationId,
           author: ChatMessageAuthor.SYSTEM,
-          content: 'Vou encaminhar você para um vendedor. Ele poderá continuar o atendimento por aqui.',
+          content:
+            'Vou encaminhar você para um vendedor. Ele poderá continuar o atendimento por aqui.',
           replyToMessageId: clientMessageId,
           metadata: { kind: 'handoff' },
         },
@@ -702,7 +946,9 @@ export class ChatService {
         data: { processingMessageId: null, processingStartedAt: null },
       });
       if (updated.count !== 1) {
-        throw new ConflictException('Conversation was transferred or changed before the reply was saved');
+        throw new ConflictException(
+          'Conversation was transferred or changed before the reply was saved'
+        );
       }
       const message = await tx.chatMessage.create({
         data: {
@@ -760,7 +1006,13 @@ export class ChatService {
   }
 
   private assertOrigin(tenant: ChatTenant, origin?: string) {
-    if (!isAllowedTenantOrigin(origin, tenant.settings?.customDomain, this.config.get<string>('NODE_ENV'))) {
+    if (
+      !isAllowedTenantOrigin(
+        origin,
+        tenant.settings?.customDomain,
+        this.config.get<string>('NODE_ENV')
+      )
+    ) {
       throw new ForbiddenException('Chat is not enabled for this origin');
     }
   }
@@ -954,11 +1206,6 @@ export class ChatService {
   }
 
   private isUniqueViolation(error: unknown): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 'P2002'
-    );
+    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
   }
 }

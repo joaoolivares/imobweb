@@ -123,11 +123,16 @@ export function ChatWidget({ store, basePath }: ChatWidgetProps) {
           setInitialized(true);
           return;
         }
-        if (historyResponse.status !== 401 && historyResponse.status !== 404) {
+        if (historyResponse.status === 401 || historyResponse.status === 404) {
+          window.localStorage.removeItem(storageKey);
+          setSessionToken(null);
+          setInitialized(false);
+          setError('Não foi possível restaurar o histórico desta sessão.');
+          return;
+        } else {
           const result: unknown = await historyResponse.json().catch(() => null);
           throw new Error(parseError(result, 'Não foi possível carregar o histórico do chat.'));
         }
-        window.localStorage.removeItem(storageKey);
       }
 
       const response = await fetch(
@@ -289,7 +294,34 @@ export function ChatWidget({ store, basePath }: ChatWidgetProps) {
               <Send size={17} aria-hidden="true" />
             </button>
           </form>
-          <p className="store-chat-disclaimer">As respostas sobre estoque são baseadas nos dados cadastrados pela loja.</p>
+          <p className="store-chat-disclaimer">A conversa e os dados que você enviar serão usados pela loja para atender seu contato.</p>
+          {sessionToken && (
+            <button
+              type="button"
+              className="store-chat-delete"
+              onClick={async () => {
+                if (!window.confirm('Excluir permanentemente o histórico deste atendimento?')) return;
+                try {
+                  const response = await fetch(
+                    `/api/public/merchants/${encodeURIComponent(store.slug)}/chat/sessions`,
+                    { method: 'DELETE', headers: { Authorization: `Bearer ${sessionToken}` } }
+                  );
+                  if (!response.ok) throw new Error('Não foi possível excluir o histórico.');
+                  window.localStorage.removeItem(storageKey);
+                  setSessionToken(null);
+                  setMessages([]);
+                  setInitialized(false);
+                  setStatus('ACTIVE');
+                  setError(null);
+                  setOpen(false);
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : 'Não foi possível excluir o histórico.');
+                }
+              }}
+            >
+              Excluir histórico
+            </button>
+          )}
         </section>
       )}
       <button

@@ -11,9 +11,13 @@ export async function forwardChatRequest(
   if (origin) headers.set('Origin', origin);
   if (authorization) headers.set('Authorization', authorization);
 
-  const method = resource === 'messages' && request.method === 'GET' ? 'GET' : 'POST';
+  const method = request.method === 'GET'
+    ? 'GET'
+    : request.method === 'DELETE'
+      ? 'DELETE'
+      : 'POST';
   let body: string | undefined;
-  if (method !== 'GET') {
+  if (method === 'POST') {
     try {
       body = await request.text();
     } catch {

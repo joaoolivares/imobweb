@@ -28,6 +28,7 @@ const workspaceItems = [
   ['Painel de Controle', LayoutDashboard, '/dashboard'],
   ['Estoque de Veículos', CarFront, '/veiculos'],
   ['Propostas & Leads', MessageSquareText, '/propostas'],
+  ['Conversas do chat', MessageSquareText, '/chat'],
 ] as const;
 
 const channelItems = [
