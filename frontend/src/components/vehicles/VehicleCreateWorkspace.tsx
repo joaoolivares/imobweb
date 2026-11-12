@@ -15,7 +15,9 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/authContext';
-import { formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
+import { formatCurrencyInput, formatPrice, parseCurrencyInput } from '@/lib/utils';
+import { fetchFipePrice, isOutsideFipeRange } from '@/lib/fipe';
+import { VehicleFipeFields, type FipeReference } from './VehicleFipeFields';
 import { FuelType, TransmissionType } from '@/modules/vehicles/vehicle.enums';
 import { VehicleStatus } from '@/modules/vehicles/vehicle-status.enum';
 
@@ -67,6 +69,11 @@ interface VehicleCreateWorkspaceProps {
   isEditing?: boolean;
 }
 
+type PendingVehicle = { data: VehicleCreateData; files: File[]; firstPhotoPosition: number };
+type FipeDialog =
+  | { kind: 'warning'; fipePrice: number }
+  | { kind: 'unavailable'; message: string };
+
 const colors: readonly string[] = [
   'Branco', 'Preto', 'Prata', 'Cinza', 'Vermelho', 'Azul', 'Verde',
   'Amarelo', 'Marrom', 'Bege', 'Dourado', 'Laranja', 'Roxo', 'Vinho',
@@ -106,11 +113,16 @@ const statusLabels: Record<VehicleStatus, string> = {
 export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialData, isEditing = false }: VehicleCreateWorkspaceProps) {
   const { user, fetch: authFetch } = useAuth();
   const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+  const bffApiUrl = process.env.NEXT_PUBLIC_BFF_BASE_URL || 'http://localhost:3002';
   const [brands, setBrands] = useState<string[]>([]);
   const [models, setModels] = useState<string[]>([]);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingVehicle, setPendingVehicle] = useState<PendingVehicle | null>(null);
+  const [fipeDialog, setFipeDialog] = useState<FipeDialog | null>(null);
+  const [fipeReference, setFipeReference] = useState<FipeReference | null>(null);
+  const [fipeLoading, setFipeLoading] = useState(!isEditing);
   const [existingPhotos, setExistingPhotos] = useState<ExistingPhoto[]>([]);
   const [photosLoading, setPhotosLoading] = useState(isEditing);
   const [selectedPhotos, setSelectedPhotos] = useState<SelectedPhoto[]>([]);
@@ -210,6 +222,10 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
   }, [apiUrl, authFetch, isEditing, user, vehicleId]);
 
   const updateField = <K extends keyof VehicleCreateData>(field: K, value: VehicleCreateData[K]) => {
+    if (['brand', 'model', 'modelYear'].includes(field) && form[field] !== value) {
+      setFipeReference(null);
+      if (!isEditing) setFipeLoading(true);
+    }
     setForm((current) => ({ ...current, [field]: value }));
   };
 
@@ -248,6 +264,26 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
     }
   };
 
+  const saveVehicle = async (pending: PendingVehicle) => {
+    try {
+      await onSubmit(pending.data, pending.files, pending.firstPhotoPosition);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o veículo.');
+    }
+  };
+
+  const checkFipePrice = async (pending: PendingVehicle, brandCode: string, modelCode: string, yearCode: string) => {
+    const path = `/fipe/cars/brands/${encodeURIComponent(brandCode)}/models/${encodeURIComponent(modelCode)}/years/${encodeURIComponent(yearCode)}`;
+    const price = await fetchFipePrice(authFetch, `${bffApiUrl}${path}`);
+    if (isOutsideFipeRange(pending.data.price, price)) {
+      setFipeDialog({ kind: 'warning', fipePrice: price });
+    } else {
+      setFipeDialog(null);
+      setPendingVehicle(null);
+      await saveVehicle(pending);
+    }
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const price = parseCurrencyInput(priceInput);
@@ -264,12 +300,39 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
       return;
     }
 
+    if (saving || fipeDialog || (!isEditing && fipeLoading)) return;
+    const pending = { data: { ...form, price }, files: selectedPhotos.map(({ file }) => file), firstPhotoPosition: existingPhotos.length };
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ ...form, price }, selectedPhotos.map(({ file }) => file), existingPhotos.length);
+      if (isEditing) {
+        await saveVehicle(pending);
+      } else {
+        setPendingVehicle(pending);
+        if (!fipeReference) {
+          setFipeDialog({ kind: 'unavailable', message: 'Nenhuma referência FIPE foi selecionada ou a consulta não está disponível.' });
+        } else if (fipeReference.yearCode.split('-')[0] !== String(form.modelYear) && fipeReference.yearCode.split('-')[0] !== '32000') {
+          setPendingVehicle(null);
+          setError('O ano-modelo selecionado na FIPE deve corresponder ao ano-modelo do veículo.');
+        } else {
+          await checkFipePrice(pending, fipeReference.brandCode, fipeReference.modelCode, fipeReference.yearCode);
+        }
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Não foi possível salvar o veículo.');
+      setFipeDialog({ kind: 'unavailable', message: cause instanceof Error ? cause.message : 'Não foi possível consultar a FIPE.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmSave = async () => {
+    if (!pendingVehicle || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await saveVehicle(pendingVehicle);
+      setFipeDialog(null);
+      setPendingVehicle(null);
     } finally {
       setSaving(false);
     }
@@ -306,7 +369,7 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
 
       {error && <div role="alert" className="rounded-xl border border-[#f0b8b5] bg-[#fff4f3] p-3 text-sm text-[#93000b]">{error}</div>}
 
-      <form onSubmit={handleSubmit} className="grid items-start gap-5 lg:grid-cols-12">
+      <form onSubmit={handleSubmit} inert={fipeDialog ? true : undefined} className="grid items-start gap-5 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-7">
           <section className="rounded-xl border border-[#e0e3e5] bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-6">
             <div className="mb-4 flex items-start justify-between gap-3">
@@ -413,6 +476,8 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
             <div className="space-y-1.5"><Label htmlFor="transmission">Transmissão</Label><Select id="transmission" value={form.transmission} onChange={(event) => updateField('transmission', event.target.value as TransmissionType)} className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white">{Object.values(TransmissionType).map((transmission) => <option key={transmission} value={transmission}>{transmissionLabels[transmission]}</option>)}</Select></div>
           </div>
 
+          {!isEditing && user && <VehicleFipeFields key={`${form.brand}|${form.model}|${form.modelYear}`} vehicleBrand={form.brand} vehicleModel={form.model} modelYear={form.modelYear} onChange={setFipeReference} onLoadingChange={setFipeLoading} />}
+
           <div className="grid grid-cols-[1fr_auto] items-end gap-3">
             <div className="space-y-1.5"><Label htmlFor="color">Cor <span className="text-[#b70011]">*</span></Label><Select id="color" value={form.color} onChange={(event) => updateField('color', event.target.value)} required className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white"><option value="">Selecione a cor</option>{form.color && !colors.includes(form.color) && <option value={form.color}>{form.color}</option>}{colors.map((color) => <option key={color} value={color}>{color}</option>)}</Select></div>
             <span aria-hidden="true" className="mb-1 size-7 rounded-full border border-[#d6dbe2]" style={{ backgroundColor: colorSwatches[form.color] ?? 'transparent' }} />
@@ -427,14 +492,32 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
           <div className="space-y-1.5"><Label htmlFor="description">Descrição <span className="font-normal text-[#667085]">(opcional)</span></Label><textarea id="description" value={form.description} onChange={(event) => updateField('description', event.target.value)} rows={3} placeholder="Descreva os diferenciais do veículo..." className="w-full resize-y rounded-lg border-0 bg-[#f0f2f5] px-3 py-2.5 text-sm outline-none transition focus:bg-white focus:ring-2 focus:ring-[#dc2626]/15" /></div>
 
           <div className="border-t border-[#e8ebef] pt-4">
-            <Button type="submit" disabled={saving} className="h-11 w-full gap-2 rounded-lg bg-[#dc2626] font-semibold text-white shadow-[0_4px_14px_rgba(220,38,38,0.22)] transition hover:bg-[#b70011]">
+            <Button type="submit" disabled={saving || (!isEditing && fipeLoading)} className="h-11 w-full gap-2 rounded-lg bg-[#dc2626] font-semibold text-white shadow-[0_4px_14px_rgba(220,38,38,0.22)] transition hover:bg-[#b70011]">
               {saving ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}
-              {saving ? (isEditing ? 'Salvando alterações...' : 'Salvando veículo...') : isEditing ? 'Salvar alterações' : 'Salvar Veículo & Publicar'}
+              {saving ? (isEditing ? 'Salvando alterações...' : 'Consultando FIPE ou salvando...') : isEditing ? 'Salvar alterações' : 'Salvar Veículo & Publicar'}
             </Button>
             <p className="mt-2 text-center text-[10px] text-[#667085]">{isEditing ? 'Os dados e fotos serão atualizados no cadastro do veículo.' : 'Os dados e fotos serão salvos no cadastro do veículo.'}</p>
           </div>
         </section>
       </form>
+      {fipeDialog && pendingVehicle && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="fipe-dialog-title" className="w-full max-w-lg space-y-4 rounded-xl bg-white p-5 shadow-xl">
+            <h2 id="fipe-dialog-title" className="text-base font-bold text-[#191c1e]">
+              {fipeDialog.kind === 'warning' ? 'Preço fora da faixa FIPE' : 'Consulta FIPE indisponível'}
+            </h2>
+            {fipeDialog.kind === 'warning' ? (
+              <p className="text-sm text-[#59637b]">O preço informado ({formatPrice(pendingVehicle.data.price)}) está mais de 20% acima ou abaixo da FIPE ({formatPrice(fipeDialog.fipePrice)}). Deseja salvar mesmo assim?</p>
+            ) : (
+              <p className="text-sm text-[#59637b]">{fipeDialog.message} Deseja salvar sem comparar o preço com a FIPE?</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" disabled={saving} onClick={() => { setFipeDialog(null); setPendingVehicle(null); }}>Cancelar</Button>
+              <Button type="button" disabled={saving} onClick={() => void confirmSave()}>Salvar mesmo assim</Button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

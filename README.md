@@ -23,6 +23,8 @@ Os fontes do back-end, do front-end e da storefront são montados nos containers
 
 As credenciais e chaves padrão do `.env.example` são apenas para desenvolvimento local; troque-as antes de expor os serviços."
 
+No cadastro de veículos, selecione marca, modelo/versão e ano/combustível na seção FIPE para visualizar o valor de referência. Ao salvar, o preço é consultado novamente: valores mais de 20% abaixo ou acima exigem confirmação. Se não houver referência ou a FIPE estiver indisponível, é possível confirmar o salvamento sem comparação. A edição não realiza essa verificação. A consulta utiliza o BFF configurado em `NEXT_PUBLIC_BFF_BASE_URL`, que mantém respostas FIPE em cache por até seis horas.
+
 ## Storage (Supabase) e deploy no Render
 
 - Fotos de ve�culos usam Supabase Storage: crie um bucket (ex.: `vehicle-media`, p�blico) e defina `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `SUPABASE_STORAGE_BUCKET`. Sem bucket configurado em desenvolvimento, usa-se armazenamento local mock.
