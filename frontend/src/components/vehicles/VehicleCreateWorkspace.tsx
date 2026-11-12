@@ -535,7 +535,7 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
             )}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" disabled={saving} onClick={() => { setFipeDialog(null); setPendingVehicle(null); }}>Cancelar</Button>
-              <Button type="button" disabled={saving} onClick={() => void confirmSave()}>Salvar mesmo assim</Button>
+              <Button type="button" disabled={saving} onClick={() => void confirmSave()} className="bg-[#dc2626] text-white hover:bg-[#b70011]">Salvar mesmo assim</Button>
             </div>
           </section>
         </div>
