@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -17,7 +17,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/authContext';
 import { formatCurrencyInput, formatPrice, parseCurrencyInput } from '@/lib/utils';
 import { fetchFipePrice, isOutsideFipeRange } from '@/lib/fipe';
-import { VehicleFipeFields, type FipeReference } from './VehicleFipeFields';
+import { VehicleFipeFields, type FipeReference, type FipeSelection } from './VehicleFipeFields';
 import { FuelType, TransmissionType } from '@/modules/vehicles/vehicle.enums';
 import { VehicleStatus } from '@/modules/vehicles/vehicle-status.enum';
 
@@ -165,8 +165,26 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
   });
   const [priceInput, setPriceInput] = useState(() => initialData ? formatCurrencyInput(initialData.price) : '');
 
+  const handleFipeSelectionChange = useCallback((selection: FipeSelection) => {
+    const { modelYear, fuelType } = selection;
+    setFipeReference(
+      selection.brandCode && selection.modelCode && selection.yearCode &&
+      modelYear !== null && fuelType !== null
+        ? { ...selection, modelYear, fuelType }
+        : null
+    );
+    setForm(current => ({
+      ...current,
+      brand: selection.brandName,
+      model: selection.modelName,
+      version: '',
+      modelYear: modelYear ?? current.modelYear,
+      fuelType: fuelType ?? current.fuelType,
+    }));
+  }, []);
+
   useEffect(() => {
-    if (!user) return;
+    if (!user || !isEditing) return;
     let cancelled = false;
     const loadBrands = async () => {
       try {
@@ -180,10 +198,10 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
     };
     void loadBrands();
     return () => { cancelled = true; };
-  }, [apiUrl, authFetch, user]);
+  }, [apiUrl, authFetch, isEditing, user]);
 
   useEffect(() => {
-    if (!user || !form.brand) return;
+    if (!user || !isEditing || !form.brand) return;
     let cancelled = false;
     const loadModels = async () => {
       try {
@@ -200,7 +218,7 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
     };
     void loadModels();
     return () => { cancelled = true; };
-  }, [apiUrl, authFetch, form.brand, user]);
+  }, [apiUrl, authFetch, form.brand, isEditing, user]);
 
   useEffect(() => {
     if (!isEditing || !vehicleId || !user) return;
@@ -428,29 +446,35 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
             <span className="grid size-8 place-items-center rounded-full bg-[#eef1f4] text-[#b70011]"><Check className="size-4" /></span>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="brand">Marca <span className="text-[#b70011]">*</span></Label>
-            <Select id="brand" name="brand" value={form.brand} onChange={(event) => { updateField('brand', event.target.value); updateField('model', ''); setModels([]); }} required disabled={!brands.length} className="h-11 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white">
-              <option value="">{brands.length ? 'Selecione a marca' : 'Carregando marcas...'}</option>
-              {form.brand && !brands.includes(form.brand) && <option value={form.brand}>{form.brand}</option>}
-              {brands.map((brand) => <option key={brand} value={brand}>{brand}</option>)}
-            </Select>
-            {catalogError && <p role="alert" className="text-[11px] text-[#93000b]">{catalogError}</p>}
-          </div>
+          {!isEditing && user ? (
+            <VehicleFipeFields onChange={handleFipeSelectionChange} onLoadingChange={setFipeLoading} />
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="brand">Marca <span className="text-[#b70011]">*</span></Label>
+                <Select id="brand" name="brand" value={form.brand} onChange={(event) => { updateField('brand', event.target.value); updateField('model', ''); setModels([]); }} required disabled={!brands.length} className="h-11 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white">
+                  <option value="">{brands.length ? 'Selecione a marca' : 'Carregando marcas...'}</option>
+                  {form.brand && !brands.includes(form.brand) && <option value={form.brand}>{form.brand}</option>}
+                  {brands.map((brand) => <option key={brand} value={brand}>{brand}</option>)}
+                </Select>
+                {catalogError && <p role="alert" className="text-[11px] text-[#93000b]">{catalogError}</p>}
+              </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="model">Modelo <span className="text-[#b70011]">*</span></Label>
-            <Select id="model" name="model" value={form.model} onChange={(event) => updateField('model', event.target.value)} required disabled={!form.brand || !models.length} className="h-11 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white">
-              <option value="">{form.brand ? 'Selecione o modelo' : 'Selecione uma marca primeiro'}</option>
-              {form.model && !models.includes(form.model) && <option value={form.model}>{form.model}</option>}
-              {models.map((model) => <option key={model} value={model}>{model}</option>)}
-            </Select>
-          </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="model">Modelo <span className="text-[#b70011]">*</span></Label>
+                <Select id="model" name="model" value={form.model} onChange={(event) => updateField('model', event.target.value)} required disabled={!form.brand || !models.length} className="h-11 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white">
+                  <option value="">{form.brand ? 'Selecione o modelo' : 'Selecione uma marca primeiro'}</option>
+                  {form.model && !models.includes(form.model) && <option value={form.model}>{form.model}</option>}
+                  {models.map((model) => <option key={model} value={model}>{model}</option>)}
+                </Select>
+              </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="version">Versão <span className="font-normal text-[#667085]">(opcional)</span></Label>
-            <Input id="version" value={form.version} onChange={(event) => updateField('version', event.target.value)} placeholder="Ex: EXL 2.0 16V Flex Aut. 4p" className="h-11 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" />
-          </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="version">Versão <span className="font-normal text-[#667085]">(opcional)</span></Label>
+                <Input id="version" value={form.version} onChange={(event) => updateField('version', event.target.value)} placeholder="Ex: EXL 2.0 16V Flex Aut. 4p" className="h-11 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" />
+              </div>
+            </>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="status">Status de Pátio <span className="text-[#b70011]">*</span></Label>
@@ -469,14 +493,12 @@ export function VehicleCreateWorkspace({ onSubmit, onCancel, vehicleId, initialD
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5"><Label htmlFor="year">Ano de fabricação <span className="text-[#b70011]">*</span></Label><Input id="year" type="number" min={1886} max={new Date().getFullYear() + 2} value={form.year} onChange={(event) => updateField('year', Number(event.target.value))} required className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" /></div>
-            <div className="space-y-1.5"><Label htmlFor="modelYear">Ano do modelo <span className="text-[#b70011]">*</span></Label><Input id="modelYear" type="number" min={1886} max={new Date().getFullYear() + 2} value={form.modelYear} onChange={(event) => updateField('modelYear', Number(event.target.value))} required className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" /></div>
+            {isEditing && <div className="space-y-1.5"><Label htmlFor="modelYear">Ano do modelo <span className="text-[#b70011]">*</span></Label><Input id="modelYear" type="number" min={1886} max={new Date().getFullYear() + 2} value={form.modelYear} onChange={(event) => updateField('modelYear', Number(event.target.value))} required className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" /></div>}
             <div className="space-y-1.5"><Label htmlFor="mileage">Quilometragem <span className="text-[#b70011]">*</span></Label><Input id="mileage" type="number" min={0} value={form.mileage} onChange={(event) => updateField('mileage', Number(event.target.value))} required className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white" /></div>
             <div className="space-y-1.5"><Label htmlFor="doors">Portas</Label><Select id="doors" value={form.doors ?? ''} onChange={(event) => updateField('doors', event.target.value ? Number(event.target.value) : null)} className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white"><option value="">Selecione</option>{[2, 3, 4, 5, 6].map((doors) => <option key={doors} value={doors}>{doors}</option>)}</Select></div>
-            <div className="space-y-1.5"><Label htmlFor="fuelType">Combustível</Label><Select id="fuelType" value={form.fuelType} onChange={(event) => updateField('fuelType', event.target.value as FuelType)} className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white">{Object.values(FuelType).map((fuel) => <option key={fuel} value={fuel}>{fuelLabels[fuel]}</option>)}</Select></div>
+            {isEditing && <div className="space-y-1.5"><Label htmlFor="fuelType">Combustível</Label><Select id="fuelType" value={form.fuelType} onChange={(event) => updateField('fuelType', event.target.value as FuelType)} className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white">{Object.values(FuelType).map((fuel) => <option key={fuel} value={fuel}>{fuelLabels[fuel]}</option>)}</Select></div>}
             <div className="space-y-1.5"><Label htmlFor="transmission">Transmissão</Label><Select id="transmission" value={form.transmission} onChange={(event) => updateField('transmission', event.target.value as TransmissionType)} className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white">{Object.values(TransmissionType).map((transmission) => <option key={transmission} value={transmission}>{transmissionLabels[transmission]}</option>)}</Select></div>
           </div>
-
-          {!isEditing && user && <VehicleFipeFields key={`${form.brand}|${form.model}|${form.modelYear}`} vehicleBrand={form.brand} vehicleModel={form.model} modelYear={form.modelYear} onChange={setFipeReference} onLoadingChange={setFipeLoading} />}
 
           <div className="grid grid-cols-[1fr_auto] items-end gap-3">
             <div className="space-y-1.5"><Label htmlFor="color">Cor <span className="text-[#b70011]">*</span></Label><Select id="color" value={form.color} onChange={(event) => updateField('color', event.target.value)} required className="h-10 rounded-lg border-0 bg-[#f0f2f5] text-sm focus-visible:bg-white"><option value="">Selecione a cor</option>{form.color && !colors.includes(form.color) && <option value={form.color}>{form.color}</option>}{colors.map((color) => <option key={color} value={color}>{color}</option>)}</Select></div>

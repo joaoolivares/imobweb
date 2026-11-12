@@ -1,3 +1,5 @@
+import { FuelType } from '@/modules/vehicles/vehicle.enums';
+
 export interface FipeOption {
   code: string;
   name: string;
@@ -36,6 +38,19 @@ export function parseFipePrice(value: unknown): number | null {
   if (!match) return null;
   const cents = Number(`${match[1].replace(/\./g, '')}${match[2]}`);
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+}
+
+export function parseFipeFuelType(value: string): FuelType | null {
+  const normalized = normalize(value);
+  if (normalized.includes('hibrid') || normalized.includes('hybrid')) return FuelType.HYBRID;
+  if (normalized.includes('gasolina') && normalized.includes('eletric')) return FuelType.HYBRID;
+  if (normalized.includes('gasolina') && (normalized.includes('etanol') || normalized.includes('alcool'))) return FuelType.FLEX;
+  if (normalized.includes('eletric')) return FuelType.ELECTRIC;
+  if (normalized.includes('flex')) return FuelType.FLEX;
+  if (normalized.includes('diesel')) return FuelType.DIESEL;
+  if (normalized.includes('gasolina')) return FuelType.GASOLINE;
+  if (normalized.includes('etanol') || normalized.includes('alcool')) return FuelType.ETHANOL;
+  return null;
 }
 
 export function isOutsideFipeRange(price: number, fipe: number): boolean {
