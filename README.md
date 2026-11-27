@@ -21,7 +21,17 @@ O Compose inicia PostgreSQL, aplica as migrations, e sobe a API, o BFF e o front
 
 Os fontes do back-end, do front-end e da storefront são montados nos containers para desenvolvimento com recarga automática. Os dados do PostgreSQL ficam no volume `postgres_data`; as dependências ficam em volumes separados. Para parar os serviços sem apagar os dados, execute `docker compose down`.
 
-As credenciais e chaves padrão do `.env.example` são apenas para desenvolvimento local; troque-as antes de expor os serviços."
+As credenciais e chaves padrão do `.env.example` são apenas para desenvolvimento local; troque-as antes de expor os serviços.
+
+## Produção na VPS Hostinger
+
+O guia completo (DNS, Docker, HTTPS e variáveis) está em [deploy/hostinger/README.md](./deploy/hostinger/README.md). Na VPS:
+
+```bash
+cp deploy/hostinger/.env.example .env.production
+bash deploy/hostinger/setup-vps.sh
+bash deploy/hostinger/deploy.sh
+```
 
 No cadastro de veículos, selecione marca, modelo/versão e ano/combustível nos próprios campos do formulário; esses valores também são usados no cadastro. O preço FIPE aparece após a seleção e é consultado novamente ao salvar: valores mais de 20% abaixo ou acima exigem confirmação. Se a consulta de validação estiver indisponível, é possível confirmar o salvamento sem comparação. A edição não realiza essa verificação. A consulta utiliza o BFF configurado em `NEXT_PUBLIC_BFF_BASE_URL`, que mantém respostas FIPE em cache por até seis horas.
 

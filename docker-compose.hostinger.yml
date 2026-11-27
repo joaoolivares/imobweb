@@ -1,0 +1,185 @@
+# Stack de produção para VPS (Hostinger).
+# Uso na VPS:
+#   docker compose -f docker-compose.hostinger.yml --env-file .env.production up -d --build
+#
+# Não publica Postgres, API, BFF nem os apps Next na internet:
+# só Caddy escuta 80/443 e emite certificado Let's Encrypt.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:15
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - internal
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_URL: ${DATABASE_URL}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      PUBLIC_APP_URL: https://${APP_HOST}
+      STOREFRONT_PUBLIC_URL: https://${STOREFRONT_HOST}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      AI_PROVIDER: ${AI_PROVIDER:-openai}
+      CHAT_AI_PROVIDER: ${CHAT_AI_PROVIDER:-}
+      CHAT_AI_MODEL: ${CHAT_AI_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      CHAT_SESSION_CREATE_PER_MINUTE: ${CHAT_SESSION_CREATE_PER_MINUTE:-12}
+      CHAT_TENANT_RPM: ${CHAT_TENANT_RPM:-180}
+      CHAT_SESSION_RPM: ${CHAT_SESSION_RPM:-12}
+      CHAT_HISTORY_RPM: ${CHAT_HISTORY_RPM:-60}
+      MARKETPLACE_CREDENTIALS_KEY: ${MARKETPLACE_CREDENTIALS_KEY}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-}
+      SUPABASE_STORAGE_PUBLIC: ${SUPABASE_STORAGE_PUBLIC:-true}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+    networks:
+      - internal
+
+  bff:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      BFF_PORT: 3002
+      API_BASE_URL: http://api:3001
+      CORS_ORIGIN: ${CORS_ORIGIN}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "require('node:net').connect(3002, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: production
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      NEXT_PUBLIC_API_BASE_URL: https://${API_HOST}
+      NEXT_PUBLIC_BFF_BASE_URL: https://${BFF_HOST}
+    depends_on:
+      api:
+        condition: service_healthy
+      bff:
+        condition: service_healthy
+    networks:
+      - internal
+
+  storefront:
+    build:
+      context: ./storefront
+      dockerfile: Dockerfile
+      target: production
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      STOREFRONT_API_URL: http://api:3001
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - internal
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL}
+      LANDING_HOST: ${LANDING_HOST}
+      APP_HOST: ${APP_HOST}
+      API_HOST: ${API_HOST}
+      BFF_HOST: ${BFF_HOST}
+      STOREFRONT_HOST: ${STOREFRONT_HOST}
+    volumes:
+      - ./deploy/hostinger/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./landing:/srv/landing:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - bff
+      - frontend
+      - storefront
+    networks:
+      - internal
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+    driver: bridge

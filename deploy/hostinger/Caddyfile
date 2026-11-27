@@ -1,0 +1,32 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$LANDING_HOST} {
+	root * /srv/landing
+	encode gzip
+	file_server
+}
+
+{$APP_HOST} {
+	encode gzip
+	reverse_proxy frontend:3000
+}
+
+{$API_HOST} {
+	encode gzip
+	request_body {
+		max_size 50MB
+	}
+	reverse_proxy api:3001
+}
+
+{$BFF_HOST} {
+	encode gzip
+	reverse_proxy bff:3002
+}
+
+{$STOREFRONT_HOST} {
+	encode gzip
+	reverse_proxy storefront:3000
+}

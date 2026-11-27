@@ -1,0 +1,128 @@
+# Deploy na VPS Hostinger
+
+O RevendaWebCar sobe com Docker: PostgreSQL, API, BFF, painel (frontend), vitrine (storefront) e Caddy (HTTPS automático).
+
+Recomendação de VPS: **Ubuntu 22.04 ou 24.04**, **4 GB de RAM** (mínimo; 8 GB é mais confortável). Os planos com 1 GB não aguentam os cinco processos Node + Postgres.
+
+## Arquitetura
+
+| Host (exemplo) | Serviço |
+| --- | --- |
+| `revendawebcar.com.br` | Landing |
+| `app.revendawebcar.com.br` | Painel |
+| `api.revendawebcar.com.br` | API / Swagger em `/api` |
+| `bff.revendawebcar.com.br` | BFF (FIPE etc.) |
+| `vitrine.revendawebcar.com.br` | Storefront |
+
+Só as portas **22**, **80** e **443** ficam abertas. Postgres não é publicado na internet.
+
+## 1. DNS na Hostinger
+
+No hPanel, crie registros **A** (IPv4) para o IP da VPS:
+
+- `@` (domínio raiz)
+- `app`
+- `api`
+- `bff`
+- `vitrine`
+
+TTL 300. Espere a propagação (pode levar alguns minutos). Sem DNS correto o certificado Let's Encrypt falha.
+
+Se o domínio ainda aponta para a hospedagem compartilhada, os A records precisam ir para o **IP da VPS**, não do site compartilhado.
+
+## 2. Primeiro acesso SSH
+
+No hPanel da VPS: ative SSH, copie o IP e entre:
+
+```bash
+ssh root@IP_DA_VPS
+```
+
+## 3. Preparar a VPS
+
+Com o repositório já na máquina (ou depois do clone):
+
+```bash
+git clone SEU_REPOSITORIO /opt/autocarro
+cd /opt/autocarro
+bash deploy/hostinger/setup-vps.sh
+```
+
+O script instala Docker, cria 2 GB de swap, libera firewall (SSH/80/443) e desliga Apache/Nginx que às vezes vêm na imagem da Hostinger.
+
+## 4. Segredos e `.env.production`
+
+```bash
+cd /opt/autocarro
+cp deploy/hostinger/.env.example .env.production
+nano .env.production
+```
+
+Preencha:
+
+- Os cinco hosts com o seu domínio
+- `ACME_EMAIL`
+- `CORS_ORIGIN` com as URLs `https://` do painel, da vitrine e da landing (sem barra no final)
+- Senha do Postgres e a mesma senha dentro de `DATABASE_URL`
+- Chaves:
+
+```bash
+openssl rand -base64 48   # JWT_SECRET
+openssl rand -base64 32   # MARKETPLACE_CREDENTIALS_KEY
+```
+
+- `SUPABASE_*` e `OPENAI_API_KEY` (os mesmos valores que você já usa)
+
+Não commite `.env.production`.
+
+## 5. Subir a aplicação
+
+```bash
+cd /opt/autocarro
+bash deploy/hostinger/deploy.sh
+```
+
+A primeira build demora vários minutos. Depois:
+
+- Landing: `https://SEU_DOMINIO`
+- Painel: `https://app.SEU_DOMINIO`
+- Saúde da API: `https://api.SEU_DOMINIO/health`
+
+## 6. Atualizar depois de um `git push`
+
+```bash
+cd /opt/autocarro
+git pull
+bash deploy/hostinger/deploy.sh
+```
+
+As migrations do Prisma rodam na subida do container `api`. O volume `postgres_data` preserva o banco.
+
+## Problemas comuns
+
+**Certificado não emite**  
+DNS ainda não aponta para a VPS, ou as portas 80/443 estão bloqueadas no firewall da Hostinger (hPanel → Firewall) além do `ufw`.
+
+**502 no Caddy**  
+O app ainda está compilando ou a API não passou no healthcheck:
+
+```bash
+docker compose -f docker-compose.hostinger.yml --env-file .env.production logs -f api
+```
+
+**CORS no navegador**  
+`CORS_ORIGIN` precisa listar exatamente as origens HTTPS do painel e da vitrine.
+
+**Memória**  
+Se o servidor travar no `docker compose build`, use VPS com 4 GB+ e confirme que o swap de 2 GB existe (`swapon --show`).
+
+**Fotos de veículos**  
+Continuam no Supabase; a VPS não substitui o bucket.
+
+## Comandos úteis
+
+```bash
+docker compose -f docker-compose.hostinger.yml --env-file .env.production ps
+docker compose -f docker-compose.hostinger.yml --env-file .env.production logs -f
+docker compose -f docker-compose.hostinger.yml --env-file .env.production restart api
+```
