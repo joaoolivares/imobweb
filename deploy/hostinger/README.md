@@ -4,6 +4,25 @@ O RevendaWebCar sobe com Docker: PostgreSQL, API, BFF, painel (frontend), vitrin
 
 Recomendação de VPS: **Ubuntu 22.04 ou 24.04**, **4 GB de RAM** (mínimo; 8 GB é mais confortável). Os planos com 1 GB não aguentam os cinco processos Node + Postgres.
 
+## Hostinger Node.js Web Apps (sem VPS)
+
+Este fluxo não usa Docker nem Caddy. Crie uma aplicação para o BFF e outra para a vitrine, usando o mesmo repositório e definindo o diretório raiz de cada projeto. Se o hPanel não aceitar monorepo/diretório raiz, envie um ZIP separado com os arquivos de cada pasta na raiz do ZIP.
+
+| Aplicação | Diretório raiz | Build | Start |
+| --- | --- | --- | --- |
+| BFF | `backend` | `npm ci && npm run build` | `npm run start:bff:prod` |
+| Vitrine | `storefront` | `npm ci && npm run build` | `npm start` |
+
+No BFF, configure `NODE_ENV=production`, `API_BASE_URL=https://api.revendawebcar.com.br` e `CORS_ORIGIN=https://admin.revendawebcar.com.br,https://vitrinerevendawebcar.com.br,https://revendawebcar.com.br`. O `npm ci` do backend executa `prisma generate`; disponibilize `DATABASE_URL` do Supabase durante o build. Deixe o hPanel fornecer `PORT`; não defina `BFF_PORT` se a plataforma injeta `PORT`.
+
+Na vitrine, configure `NODE_ENV=production` e `STOREFRONT_API_URL=https://api.revendawebcar.com.br`.
+
+No app existente do painel, configure `NEXT_PUBLIC_API_BASE_URL=https://api.revendawebcar.com.br` e `NEXT_PUBLIC_BFF_BASE_URL=https://bff.revendawebcar.com.br` antes de gerar um novo build. Essas variáveis `NEXT_PUBLIC_*` são incorporadas ao build do Next.js.
+
+No app da API, mantenha `DATABASE_URL` apontando para o Session Pooler do Supabase (porta 5432, com SSL), `JWT_SECRET`, `MARKETPLACE_CREDENTIALS_KEY` e `CORS_ORIGIN`. Para fotos, configure também `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_STORAGE_BUCKET` e `SUPABASE_STORAGE_PUBLIC`. Não coloque valores secretos no repositório.
+
+Associe cada domínio ao app correspondente no hPanel: `admin.revendawebcar.com.br` ao painel, `api.revendawebcar.com.br` à API, `bff.revendawebcar.com.br` ao BFF e `vitrinerevendawebcar.com.br` à vitrine. Preserve `revendawebcar.com.br` no app da landing. Use os registros DNS e o SSL indicados pelo hPanel para cada app; não use os destinos de VPS/Caddy das instruções abaixo.
+
 ## Arquitetura
 
 | Host (exemplo) | Serviço |

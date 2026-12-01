@@ -8,6 +8,7 @@
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
     "start:bff": "nest start --entryFile bff-main --watch",
+    "start:bff:prod": "node dist/bff-main.js",
     "start:debug": "nest start --debug --watch",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",

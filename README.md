@@ -23,6 +23,16 @@ Os fontes do back-end, do front-end e da storefront são montados nos containers
 
 As credenciais e chaves padrão do `.env.example` são apenas para desenvolvimento local; troque-as antes de expor os serviços.
 
+## Usar PostgreSQL do Supabase
+
+O backend já usa PostgreSQL com Prisma. Para conectar o ambiente Docker ao Supabase:
+
+1. No painel do projeto Supabase, abra **Connect** e copie a connection string do **Session Pooler** (porta `5432`). Ela funciona com as migrations do Prisma; evite a connection string do Transaction Pooler para esse fluxo.
+2. Copie `.env.example` para `.env` e substitua `DATABASE_URL` pela string do Supabase. Mantenha `sslmode=require` e `schema=public` nos parâmetros da URL. Se a senha tiver caracteres especiais, faça URL-encode antes de inseri-la.
+3. Execute `docker compose up --build`. O serviço `migrate` aplica as migrations existentes no banco Supabase antes de iniciar a API.
+
+Para executar o backend diretamente na máquina, configure a mesma `DATABASE_URL` em `backend/.env`. Não compartilhe nem versione o arquivo `.env`. A conexão Supabase será usada pela aplicação; o serviço PostgreSQL local ainda pode ser iniciado pelo Compose, mas não será o banco utilizado.
+
 ## Produção na VPS Hostinger
 
 O guia completo (DNS, Docker, HTTPS e variáveis) está em [deploy/hostinger/README.md](./deploy/hostinger/README.md). Na VPS:
