@@ -13,7 +13,9 @@ Este fluxo não usa Docker nem Caddy. Crie uma aplicação para o BFF e outra pa
 | BFF | `backend` | `npm ci && npm run build` | `npm run start:bff:prod` |
 | Vitrine | `storefront` | `npm ci && npm run build` | `npm start` |
 
-No BFF, configure `NODE_ENV=production`, `API_BASE_URL=https://api.revendawebcar.com.br` e `CORS_ORIGIN=https://admin.revendawebcar.com.br,https://vitrinerevendawebcar.com.br,https://revendawebcar.com.br`. O `npm ci` do backend executa `prisma generate`; disponibilize `DATABASE_URL` do Supabase durante o build. Deixe o hPanel fornecer `PORT`; não defina `BFF_PORT` se a plataforma injeta `PORT`.
+No BFF, configure `NODE_ENV=production`, `API_BASE_URL=https://api.revendawebcar.com.br` e `CORS_ORIGIN=https://admin.revendawebcar.com.br,https://vitrinerevendawebcar.com.br,https://revendawebcar.com.br`. O `npm ci` gera o Prisma Client com uma URL local de build quando `DATABASE_URL` não está definida; isso não conecta ao banco. Deixe o hPanel fornecer `PORT`; não defina `BFF_PORT` se a plataforma injeta `PORT`.
+
+Configure `DATABASE_URL` com a conexão Supabase no app da API em tempo de execução e também no ambiente usado para executar migrations. Nunca use a URL local temporária de build para iniciar a API ou aplicar migrations.
 
 Na vitrine, configure `NODE_ENV=production` e `STOREFRONT_API_URL=https://api.revendawebcar.com.br`.
 
