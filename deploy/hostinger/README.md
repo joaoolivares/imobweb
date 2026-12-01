@@ -15,7 +15,7 @@ Este fluxo não usa Docker nem Caddy. Crie uma aplicação para o BFF e outra pa
 
 O `.npmrc` do backend inclui `devDependencies` durante a instalação, pois o Nest CLI e o TypeScript são necessários para compilar a aplicação, mesmo quando o ambiente usa `NODE_ENV=production`.
 
-No BFF, configure `NODE_ENV=production`, `API_BASE_URL=https://api.revendawebcar.com.br` e `CORS_ORIGIN=https://admin.revendawebcar.com.br,https://vitrinerevendawebcar.com.br,https://revendawebcar.com.br`. Se o hPanel não permitir alterar o entry point e sempre iniciar `main.js`, configure `APP_MODE=bff` somente no app do BFF; o entry point selecionará `BffModule` sem carregar o módulo de autenticação da API. O `npm ci` gera o Prisma Client com uma URL local de build quando `DATABASE_URL` não está definida; isso não conecta ao banco. Deixe o hPanel fornecer `PORT`; não defina `BFF_PORT` se a plataforma injeta `PORT`.
+No BFF, configure `NODE_ENV=production`, `API_BASE_URL=https://api.revendawebcar.com.br` e `CORS_ORIGIN=https://admin.revendawebcar.com.br,https://vitrine.revendawebcar.com.br,https://revendawebcar.com.br`. Se o hPanel não permitir alterar o entry point e sempre iniciar `main.js`, configure `APP_MODE=bff` somente no app do BFF; o entry point selecionará `BffModule` sem carregar o módulo de autenticação da API. O `npm ci` gera o Prisma Client com uma URL local de build quando `DATABASE_URL` não está definida; isso não conecta ao banco. Deixe o hPanel fornecer `PORT`; não defina `BFF_PORT` se a plataforma injeta `PORT`.
 
 Configure `DATABASE_URL` com a conexão Supabase no app da API em tempo de execução e também no ambiente usado para executar migrations. Nunca use a URL local temporária de build para iniciar a API ou aplicar migrations.
 
@@ -25,7 +25,7 @@ No app existente do painel, configure `NEXT_PUBLIC_API_BASE_URL=https://api.reve
 
 No app da API, mantenha `DATABASE_URL` apontando para o Session Pooler do Supabase (porta 5432, com SSL), `JWT_SECRET`, `MARKETPLACE_CREDENTIALS_KEY` e `CORS_ORIGIN` incluindo `https://revendawebcar.com.br`. Para fotos, configure também `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_STORAGE_BUCKET` e `SUPABASE_STORAGE_PUBLIC`. Para enviar solicitações da landing, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` e `SMTP_FROM` com as credenciais do provedor de e-mail. Não coloque valores secretos no repositório.
 
-Associe cada domínio ao app correspondente no hPanel: `admin.revendawebcar.com.br` ao painel, `api.revendawebcar.com.br` à API, `bff.revendawebcar.com.br` ao BFF e `vitrinerevendawebcar.com.br` à vitrine. Preserve `revendawebcar.com.br` no app da landing. Use os registros DNS e o SSL indicados pelo hPanel para cada app; não use os destinos de VPS/Caddy das instruções abaixo.
+Associe cada domínio ao app correspondente no hPanel: `admin.revendawebcar.com.br` ao painel, `api.revendawebcar.com.br` à API, `bff.revendawebcar.com.br` ao BFF e `vitrine.revendawebcar.com.br` à vitrine. Preserve `revendawebcar.com.br` no app da landing. Use os registros DNS e o SSL indicados pelo hPanel para cada app; não use os destinos de VPS/Caddy das instruções abaixo.
 
 ## Arquitetura
 
