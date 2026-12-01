@@ -1,7 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { BffModule } from './modules/bff/bff.module';
 
-async function bootstrap() {
+export async function bootstrapBff() {
   const app = await NestFactory.create(BffModule);
   const corsOrigin = process.env.CORS_ORIGIN;
   app.enableCors({
@@ -12,4 +12,6 @@ async function bootstrap() {
   console.log(`BFF is running on: ${await app.getUrl()}`);
 }
 
-bootstrap();
+if (require.main === module) {
+  void bootstrapBff();
+}

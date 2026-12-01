@@ -10,12 +10,12 @@ Este fluxo não usa Docker nem Caddy. Crie uma aplicação para o BFF e outra pa
 
 | Aplicação | Diretório raiz | Build | Start |
 | --- | --- | --- | --- |
-| BFF | `backend` | `npm ci && npm run build` | `npm run start:bff:prod` |
+| BFF | `backend` | `npm ci && npm run build` | `npm run start:bff:prod` (ou `APP_MODE=bff` se o hPanel fixar o entry point) |
 | Vitrine | `storefront` | `npm ci && npm run build` | `npm start` |
 
 O `.npmrc` do backend inclui `devDependencies` durante a instalação, pois o Nest CLI e o TypeScript são necessários para compilar a aplicação, mesmo quando o ambiente usa `NODE_ENV=production`.
 
-No BFF, configure `NODE_ENV=production`, `API_BASE_URL=https://api.revendawebcar.com.br` e `CORS_ORIGIN=https://admin.revendawebcar.com.br,https://vitrinerevendawebcar.com.br,https://revendawebcar.com.br`. O `npm ci` gera o Prisma Client com uma URL local de build quando `DATABASE_URL` não está definida; isso não conecta ao banco. Deixe o hPanel fornecer `PORT`; não defina `BFF_PORT` se a plataforma injeta `PORT`.
+No BFF, configure `NODE_ENV=production`, `API_BASE_URL=https://api.revendawebcar.com.br` e `CORS_ORIGIN=https://admin.revendawebcar.com.br,https://vitrinerevendawebcar.com.br,https://revendawebcar.com.br`. Se o hPanel não permitir alterar o entry point e sempre iniciar `main.js`, configure `APP_MODE=bff` somente no app do BFF; o entry point selecionará `BffModule` sem carregar o módulo de autenticação da API. O `npm ci` gera o Prisma Client com uma URL local de build quando `DATABASE_URL` não está definida; isso não conecta ao banco. Deixe o hPanel fornecer `PORT`; não defina `BFF_PORT` se a plataforma injeta `PORT`.
 
 Configure `DATABASE_URL` com a conexão Supabase no app da API em tempo de execução e também no ambiente usado para executar migrations. Nunca use a URL local temporária de build para iniciar a API ou aplicar migrations.
 

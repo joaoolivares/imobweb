@@ -9,12 +9,21 @@ import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { parseWebOrigin } from './common/tenant-origin';
 import { PrismaService } from './database/prisma.service';
+import { bootstrapBff } from './bff-main';
 
 async function bootstrap() {
+  if (process.env.APP_MODE === 'bff') {
+    await bootstrapBff();
+    return;
+  }
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const configService = app.get(ConfigService);
 
-  if (!configService.get<string>('SUPABASE_STORAGE_BUCKET') && configService.get<string>('NODE_ENV') !== 'production') {
+  if (
+    !configService.get<string>('SUPABASE_STORAGE_BUCKET') &&
+    configService.get<string>('NODE_ENV') !== 'production'
+  ) {
     app.useStaticAssets(join(process.cwd(), 'uploads', 'mock-s3'), { prefix: '/uploads/mock-s3/' });
   }
 
@@ -87,4 +96,4 @@ async function bootstrap() {
   console.log(`Application is running on: ${await app.getUrl()}`);
 }
 
-bootstrap();
+void bootstrap();
