@@ -12,7 +12,16 @@ export interface PublicContactEmail {
   vehicle?: { brand: string; model: string; year: number; price: number };
 }
 
+export interface DemoRequestEmail {
+  companyName: string;
+  cnpj: string;
+  phone: string;
+  email: string;
+}
+
 export type ContactEmailResult = 'sent' | 'not_configured' | 'failed';
+
+const DEMO_REQUEST_RECIPIENT = 'contato@revendawebcar.com.br';
 
 @Injectable()
 export class PublicContactMailerService {
@@ -68,6 +77,34 @@ export class PublicContactMailerService {
     } catch (error) {
       this.logger.error(
         `Failed to send storefront contact notification: ${error instanceof Error ? error.message : 'Unknown SMTP error'}`
+      );
+      return 'failed';
+    }
+  }
+
+  async sendDemoRequest(contact: DemoRequestEmail): Promise<ContactEmailResult> {
+    if (!this.transporter || !this.from) return 'not_configured';
+
+    const safeCompanyName = contact.companyName.replace(/[\r\n]+/g, ' ').slice(0, 120);
+    try {
+      await this.transporter.sendMail({
+        from: this.from,
+        to: DEMO_REQUEST_RECIPIENT,
+        replyTo: contact.email,
+        subject: `Solicitação de demonstração - ${safeCompanyName}`,
+        text: [
+          'Nova solicitação de demonstração recebida pela landing page.',
+          '',
+          `Empresa: ${safeCompanyName}`,
+          `CNPJ: ${contact.cnpj}`,
+          `Telefone: ${contact.phone}`,
+          `E-mail: ${contact.email}`,
+        ].join('\n'),
+      });
+      return 'sent';
+    } catch (error) {
+      this.logger.error(
+        `Failed to send demo request notification: ${error instanceof Error ? error.message : 'Unknown SMTP error'}`
       );
       return 'failed';
     }
