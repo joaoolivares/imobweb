@@ -8,6 +8,8 @@
       name="description"
       content="Conheça o RevendaWebCar Gestão: ERP e CRM para organizar estoque, anúncios e propostas da sua revenda. Comece seu teste grátis."
     >
+    <link rel="canonical" href="https://revendawebcar.com.br/">
+    <link rel="alternate" type="text/markdown" href="https://revendawebcar.com.br/index.md">
     <title>RevendaWebCar Gestão | ERP e CRM para revendas de veículos</title>
     <link rel="icon" href="assets/brand-icon.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,6 +20,129 @@
     >
     <link rel="stylesheet" href="styles.css?v=01669ca">
     <script src="script.js?v=f2d02ba" defer></script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://revendawebcar.com.br/#organization",
+            "name": "RevendaWebCar Gestão",
+            "url": "https://revendawebcar.com.br/",
+            "logo": "https://revendawebcar.com.br/assets/brand-logo.png",
+            "description": "Plataforma ERP e CRM em nuvem para concessionárias e revendas multimarcas de veículos.",
+            "email": "contato@revendawebcar.com.br",
+            "areaServed": {
+              "@type": "Country",
+              "name": "Brasil"
+            },
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "Atendimento ao cliente",
+              "email": "contato@revendawebcar.com.br",
+              "availableLanguage": "Portuguese"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://revendawebcar.com.br/#website",
+            "url": "https://revendawebcar.com.br/",
+            "name": "RevendaWebCar Gestão",
+            "inLanguage": "pt-BR",
+            "publisher": {
+              "@id": "https://revendawebcar.com.br/#organization"
+            }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://revendawebcar.com.br/#webpage",
+            "url": "https://revendawebcar.com.br/",
+            "name": "RevendaWebCar Gestão | ERP e CRM para revendas de veículos",
+            "description": "Conheça o RevendaWebCar Gestão: ERP e CRM para organizar estoque, anúncios e propostas da sua revenda.",
+            "isPartOf": {
+              "@id": "https://revendawebcar.com.br/#website"
+            },
+            "about": {
+              "@id": "https://revendawebcar.com.br/#organization"
+            },
+            "inLanguage": "pt-BR"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://revendawebcar.com.br/#software",
+            "name": "RevendaWebCar Gestão",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "description": "ERP e CRM automotivo em nuvem para estoque, anúncios, leads e propostas de revendas de veículos.",
+            "url": "https://revendawebcar.com.br/",
+            "provider": {
+              "@id": "https://revendawebcar.com.br/#organization"
+            },
+            "offers": [
+              {
+                "@type": "Offer",
+                "name": "START",
+                "price": "199",
+                "priceCurrency": "BRL"
+              },
+              {
+                "@type": "Offer",
+                "name": "PRO",
+                "price": "249",
+                "priceCurrency": "BRL"
+              },
+              {
+                "@type": "Offer",
+                "name": "PREMIUM",
+                "price": "349",
+                "priceCurrency": "BRL"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://revendawebcar.com.br/#faq",
+            "isPartOf": {
+              "@id": "https://revendawebcar.com.br/#webpage"
+            },
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Preciso cadastrar cartão para testar?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Não. O teste de 14 dias é gratuito e não exige cartão de crédito. Você escolhe a forma de pagamento se decidir continuar usando a plataforma."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Como funciona a migração do meu estoque?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Você pode organizar os dados em uma planilha e falar com nossa equipe para receber orientação sobre a importação do estoque."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Posso trocar de plano ou cancelar?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sim. Você pode escolher outro plano ou cancelar conforme as condições da sua contratação."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Minha equipe receberá ajuda para usar o sistema?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Sim. Acesse a plataforma e fale com nossa equipe para conhecer os materiais de orientação e as opções de suporte disponíveis."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -62,7 +187,7 @@
             </p>
             <div class="hero-actions">
               <button class="button button-primary" type="button" data-demo-trigger>Começar teste grátis <span aria-hidden="true">→</span></button>
-              <a class="button button-quiet" href="#solucoes"><span class="play-icon" aria-hidden="true">▶</span> Ver demonstração</a>
+              <a class="button button-quiet" target="_blank" rel="noopener noreferrer" href="https://vitrine.revendawebcar.com.br/preview/exemplo-595b557a"><span class="play-icon" aria-hidden="true">▶</span> Ver demonstração</a>
             </div>
             <div class="social-proof">
               <span class="proof-icon" aria-hidden="true">✦</span>
@@ -374,8 +499,41 @@
           <img class="brand-logo" src="assets/brand-logo.png" alt="">
         </a>
         <p>© <span id="current-year">2026</span> RevendaWebCar Gestão. Todos os direitos reservados.</p>
+        <nav class="footer-links" aria-label="Informações institucionais">
+          <a href="/sobre.html">Sobre</a>
+          <a href="/contato.html">Contato</a>
+          <a href="/termos.html">Termos</a>
+          <a href="/privacidade.html">Privacidade</a>
+          <a href="mailto:contato@revendawebcar.com.br">contato@revendawebcar.com.br</a>
+        </nav>
         <a href="#inicio">Voltar ao início ↑</a>
       </div>
     </footer>
+    <script>
+      const modelContext = navigator.modelContext;
+
+      if (modelContext && typeof modelContext.registerTool === "function") {
+        modelContext.registerTool({
+          name: "get_revendawebcar_business_information",
+          description: "Retorna informações públicas sobre a RevendaWebCar Gestão e seu contato.",
+          inputSchema: {
+            type: "object",
+            properties: {},
+            additionalProperties: false
+          },
+          execute: () => ({
+            name: "RevendaWebCar Gestão",
+            description: "ERP e CRM em nuvem para concessionárias e revendas multimarcas de veículos no Brasil.",
+            url: "https://revendawebcar.com.br/",
+            email: "contato@revendawebcar.com.br",
+            plans: [
+              { name: "START", monthlyPrice: 199, currency: "BRL" },
+              { name: "PRO", monthlyPrice: 249, currency: "BRL" },
+              { name: "PREMIUM", monthlyPrice: 349, currency: "BRL" }
+            ]
+          })
+        });
+      }
+    </script>
   </body>
 </html>

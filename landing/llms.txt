@@ -1,0 +1,25 @@
+# RevendaWebCar Gestão
+
+> ERP e CRM em nuvem para concessionárias e revendas multimarcas de veículos no Brasil.
+
+RevendaWebCar Gestão ajuda revendas a organizar estoque, anúncios, leads e propostas em uma plataforma web. Os recursos apresentados incluem cadastro de veículos, integrações com marketplaces, CRM de propostas e consulta à Tabela FIPE.
+
+## Páginas principais
+
+- [Página inicial](https://revendawebcar.com.br/): visão geral da plataforma, recursos, planos e perguntas frequentes.
+- [Sobre](https://revendawebcar.com.br/sobre.html): informações sobre o produto e o público atendido.
+- [Contato](https://revendawebcar.com.br/contato.html): canais para falar com a equipe.
+- [Planos e preços](https://revendawebcar.com.br/#planos): valores e recursos anunciados para cada plano.
+- [Perguntas frequentes](https://revendawebcar.com.br/#faq): dúvidas sobre teste, migração, cancelamento e suporte.
+- [Termos de uso](https://revendawebcar.com.br/termos.html).
+- [Política de privacidade](https://revendawebcar.com.br/privacidade.html).
+- [Sitemap XML](https://revendawebcar.com.br/sitemap.xml).
+- [Representação Markdown da página inicial](https://revendawebcar.com.br/index.md).
+
+## Contato
+
+- E-mail: [contato@revendawebcar.com.br](mailto:contato@revendawebcar.com.br)
+
+## Uso de conteúdo
+
+Consulte a diretiva `Content-Signal` em [robots.txt](https://revendawebcar.com.br/robots.txt) para as preferências de uso automatizado do conteúdo.

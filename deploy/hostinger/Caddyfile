@@ -5,7 +5,19 @@
 {$LANDING_HOST} {
 	root * /srv/landing
 	encode gzip
-	file_server
+
+	@markdown {
+		path /
+		header Accept *text/markdown*
+	}
+	@homepage path /
+
+	route {
+		header @homepage Link "<https://revendawebcar.com.br/llms.txt>; rel=\"describedby\"; type=\"text/plain\", <https://revendawebcar.com.br/index.md>; rel=\"alternate\"; type=\"text/markdown\""
+		header @markdown Content-Type "text/markdown; charset=utf-8"
+		rewrite @markdown /index.md
+		file_server
+	}
 }
 
 {$APP_HOST} {
