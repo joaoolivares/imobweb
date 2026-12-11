@@ -8,45 +8,21 @@ if (menuToggle && navigation) {
     menuToggle.setAttribute("aria-label", isOpen ? "Abrir menu" : "Fechar menu");
     navigation.classList.toggle("is-open", !isOpen);
   });
-
-  navigation.addEventListener("click", (event) => {
-    if (event.target instanceof HTMLAnchorElement) {
-      menuToggle.setAttribute("aria-expanded", "false");
-      menuToggle.setAttribute("aria-label", "Abrir menu");
-      navigation.classList.remove("is-open");
-    }
-  });
 }
-
-const billingOptions = document.querySelectorAll(".billing-option");
-const prices = document.querySelectorAll(".plan-price strong[data-monthly][data-annual]");
-const billingNotes = document.querySelectorAll(".plan-billing-note");
-
-billingOptions.forEach((option) => {
-  option.addEventListener("click", () => {
-    const period = option.dataset.period;
-    if (period !== "mensal" && period !== "anual") return;
-
-    billingOptions.forEach((button) => {
-      const selected = button === option;
-      button.classList.toggle("is-active", selected);
-      button.setAttribute("aria-pressed", String(selected));
-    });
-
-    prices.forEach((price) => {
-      price.textContent = price.dataset[period === "anual" ? "annual" : "monthly"] ?? "";
-    });
-
-    billingNotes.forEach((note) => {
-      note.textContent = period === "anual" ? "Valor mensal no plano anual" : "Cobrança mensal";
-    });
-  });
-});
 
 const currentYear = document.querySelector("#current-year");
 if (currentYear) currentYear.textContent = String(new Date().getFullYear());
 
-const demoDialog = document.querySelector("#demo-dialog");
+const whatsappButton = document.createElement("a");
+whatsappButton.className = "floating-whatsapp";
+whatsappButton.href = "https://wa.me/5551981808241";
+whatsappButton.target = "_blank";
+whatsappButton.rel = "noopener noreferrer";
+whatsappButton.setAttribute("aria-label", "Conversar com a equipe pelo WhatsApp");
+whatsappButton.title = "Fale com a equipe pelo WhatsApp";
+whatsappButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M16 3.1a12.55 12.55 0 0 0-10.8 18.95L3.5 28.5l6.62-1.73A12.55 12.55 0 1 0 16 3.1Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11.05 9.2c-.38-.84-.77-.86-1.13-.88l-.96-.02c-.34 0-.89.13-1.35.64-.47.5-1.78 1.74-1.78 4.25s1.82 4.93 2.08 5.27c.25.34 3.52 5.64 8.7 7.68 4.3 1.7 5.18 1.36 6.11 1.28.93-.09 3-1.23 3.43-2.42.42-1.19.42-2.21.3-2.42-.13-.21-.47-.34-.98-.6-.51-.25-3.01-1.49-3.48-1.66-.47-.17-.8-.25-1.14.26-.34.51-1.31 1.66-1.61 2-.3.34-.6.38-1.1.13-.51-.26-2.15-.8-4.1-2.55-1.51-1.35-2.54-3.01-2.84-3.52-.3-.51-.03-.79.23-1.04.23-.23.51-.6.76-.9.25-.3.34-.51.51-.85.17-.34.09-.64-.04-.9-.13-.25-1.12-2.78-1.57-3.75Z" fill="currentColor" transform="translate(3 0) scale(.78 .78)"/></svg><span>WhatsApp</span>';
+document.body.append(whatsappButton);
+
 const demoForm = document.querySelector("#demo-request-form");
 const demoStatus = document.querySelector("#demo-form-status");
 const demoSubmit = document.querySelector("#demo-submit");
@@ -61,22 +37,6 @@ function formatCnpj(value) {
     .replace(/(\d{4})(\d)/, "$1-$2");
 }
 
-document.querySelectorAll("[data-demo-trigger]").forEach((trigger) => {
-  trigger.addEventListener("click", () => {
-    demoStatus.hidden = true;
-    demoStatus.textContent = "";
-    demoDialog.showModal();
-  });
-});
-
-document.querySelectorAll("[data-demo-close]").forEach((button) => {
-  button.addEventListener("click", () => demoDialog.close());
-});
-
-demoDialog?.addEventListener("click", (event) => {
-  if (event.target === demoDialog) demoDialog.close();
-});
-
 cnpjInput?.addEventListener("input", () => {
   cnpjInput.value = formatCnpj(cnpjInput.value);
 });
@@ -87,10 +47,9 @@ demoForm?.addEventListener("submit", async (event) => {
 
   const submitLabel = demoSubmit.textContent;
   const formData = new FormData(demoForm);
-  const cnpj = String(formData.get("cnpj") || "").replace(/\D/g, "");
   const payload = {
     companyName: String(formData.get("companyName") || "").trim(),
-    cnpj,
+    cnpj: String(formData.get("cnpj") || "").replace(/\D/g, ""),
     phone: String(formData.get("phone") || "").trim(),
     email: String(formData.get("email") || "").trim(),
     website: String(formData.get("website") || ""),
@@ -128,3 +87,27 @@ demoForm?.addEventListener("submit", async (event) => {
     demoSubmit.textContent = submitLabel;
   }
 });
+
+const modelContext = navigator.modelContext;
+if (modelContext && typeof modelContext.registerTool === "function") {
+  modelContext.registerTool({
+    name: "get_revendawebcar_business_information",
+    description: "Retorna informações públicas e canais de contato da RevendaWebCar Gestão.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    execute: () => ({
+      name: "RevendaWebCar Gestão",
+      description: "Sistema web de gestão para revendas e concessionárias de veículos.",
+      url: "https://revendawebcar.com.br/",
+      email: "contato@revendawebcar.com.br",
+      pages: {
+        features: "https://revendawebcar.com.br/recursos.html",
+        plans: "https://revendawebcar.com.br/planos.html",
+        integrations: "https://revendawebcar.com.br/integracoes.html",
+      },
+    }),
+  });
+}

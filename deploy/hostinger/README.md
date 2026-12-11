@@ -121,6 +121,20 @@ bash deploy/hostinger/deploy.sh
 
 As migrations do Prisma rodam na subida do container `api`. O volume `postgres_data` preserva o banco.
 
+## SEO da landing
+
+A landing é servida como arquivos estáticos do diretório `landing/`. As páginas HTML, `robots.txt`, `sitemap.xml`, `llms.txt` e os recursos da pasta são publicados junto com o deploy.
+
+Depois de publicar:
+
+1. Verifique a propriedade do domínio no Google Search Console.
+2. Envie `https://revendawebcar.com.br/sitemap.xml` no Search Console e confira se as URLs foram lidas sem erros.
+3. Use a inspeção de URL para verificar a homepage e as páginas principais; solicite recrawl após alterações importantes.
+4. Teste as páginas em dispositivos móveis e no PageSpeed Insights; monitore os relatórios de indexação e Core Web Vitals.
+5. Confirme se títulos, conteúdo, preços e integrações publicados continuam corretos. O sitemap e os dados estruturados não garantem posições específicas nos resultados.
+
+As páginas atuais incluem `/recursos.html`, `/gestao-de-estoque.html`, `/crm-para-revendas.html`, `/integracoes.html`, `/planos.html`, `/perguntas-frequentes.html` e `/demonstracao.html`, além das páginas institucionais e legais.
+
 ## Problemas comuns
 
 **Certificado não emite**  

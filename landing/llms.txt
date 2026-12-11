@@ -1,16 +1,21 @@
 # RevendaWebCar Gestão
 
-> ERP e CRM em nuvem para concessionárias e revendas multimarcas de veículos no Brasil.
+> Sistema web de gestão para revendas e concessionárias de veículos no Brasil.
 
-RevendaWebCar Gestão ajuda revendas a organizar estoque, anúncios, leads e propostas em uma plataforma web. Os recursos apresentados incluem cadastro de veículos, integrações com marketplaces, CRM de propostas e consulta à Tabela FIPE.
+RevendaWebCar Gestão reúne ferramentas para organizar veículos, acompanhar leads e propostas e apresentar a loja em uma vitrine online. O site publica planos e valores que podem mudar; confirme recursos, disponibilidade de integrações e condições comerciais diretamente com a equipe.
 
-## Páginas principais
+## Páginas
 
-- [Página inicial](https://revendawebcar.com.br/): visão geral da plataforma, recursos, planos e perguntas frequentes.
-- [Sobre](https://revendawebcar.com.br/sobre.html): informações sobre o produto e o público atendido.
-- [Contato](https://revendawebcar.com.br/contato.html): canais para falar com a equipe.
-- [Planos e preços](https://revendawebcar.com.br/#planos): valores e recursos anunciados para cada plano.
-- [Perguntas frequentes](https://revendawebcar.com.br/#faq): dúvidas sobre teste, migração, cancelamento e suporte.
+- [Página inicial](https://revendawebcar.com.br/): apresentação do sistema para revenda de veículos.
+- [Recursos](https://revendawebcar.com.br/recursos.html): visão geral de estoque, CRM, site e ferramentas.
+- [Gestão de estoque](https://revendawebcar.com.br/gestao-de-estoque.html): cadastro e organização dos veículos.
+- [CRM para revendas](https://revendawebcar.com.br/crm-para-revendas.html): acompanhamento de leads, clientes e propostas.
+- [Integrações](https://revendawebcar.com.br/integracoes.html): informações sobre os conectores Webmotors e SóCarrão identificados no produto.
+- [Planos e preços](https://revendawebcar.com.br/planos.html): recursos e valores mensais atualmente publicados, sujeitos a confirmação.
+- [Perguntas frequentes](https://revendawebcar.com.br/perguntas-frequentes.html): respostas sobre produto, planos e demonstração.
+- [Solicitar demonstração](https://revendawebcar.com.br/demonstracao.html): formulário para solicitar contato da equipe.
+- [Sobre](https://revendawebcar.com.br/sobre.html).
+- [Contato](https://revendawebcar.com.br/contato.html).
 - [Termos de uso](https://revendawebcar.com.br/termos.html).
 - [Política de privacidade](https://revendawebcar.com.br/privacidade.html).
 - [Sitemap XML](https://revendawebcar.com.br/sitemap.xml).
@@ -20,6 +25,6 @@ RevendaWebCar Gestão ajuda revendas a organizar estoque, anúncios, leads e pro
 
 - E-mail: [contato@revendawebcar.com.br](mailto:contato@revendawebcar.com.br)
 
-## Uso de conteúdo
+## Preferências de conteúdo
 
-Consulte a diretiva `Content-Signal` em [robots.txt](https://revendawebcar.com.br/robots.txt) para as preferências de uso automatizado do conteúdo.
+Consulte a diretiva `Content-Signal` em [robots.txt](https://revendawebcar.com.br/robots.txt).

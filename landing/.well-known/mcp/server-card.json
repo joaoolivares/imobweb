@@ -1,7 +1,7 @@
 {
   "name": "RevendaWebCar Gestão",
   "version": "1.0.0",
-  "description": "Site institucional do RevendaWebCar Gestão, ERP e CRM em nuvem para revendas de veículos.",
+  "description": "Site do RevendaWebCar Gestão, sistema web para revendas de veículos com gestão de estoque, CRM e presença digital.",
   "endpoint": "https://revendawebcar.com.br/",
   "capabilities": {
     "webmcp": {
@@ -19,7 +19,11 @@
       ],
       "resources": [
         "https://revendawebcar.com.br/llms.txt",
-        "https://revendawebcar.com.br/sitemap.xml"
+        "https://revendawebcar.com.br/sitemap.xml",
+        "https://revendawebcar.com.br/recursos.html",
+        "https://revendawebcar.com.br/planos.html",
+        "https://revendawebcar.com.br/integracoes.html",
+        "https://revendawebcar.com.br/perguntas-frequentes.html"
       ]
     }
   }

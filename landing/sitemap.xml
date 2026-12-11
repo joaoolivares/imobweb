@@ -1,18 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://revendawebcar.com.br/</loc>
-  </url>
-  <url>
-    <loc>https://revendawebcar.com.br/sobre.html</loc>
-  </url>
-  <url>
-    <loc>https://revendawebcar.com.br/contato.html</loc>
-  </url>
-  <url>
-    <loc>https://revendawebcar.com.br/termos.html</loc>
-  </url>
-  <url>
-    <loc>https://revendawebcar.com.br/privacidade.html</loc>
-  </url>
+  <url><loc>https://revendawebcar.com.br/</loc></url>
+  <url><loc>https://revendawebcar.com.br/recursos.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/gestao-de-estoque.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/crm-para-revendas.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/integracoes.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/planos.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/perguntas-frequentes.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/demonstracao.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/sobre.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/contato.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/termos.html</loc></url>
+  <url><loc>https://revendawebcar.com.br/privacidade.html</loc></url>
 </urlset>
