@@ -33,17 +33,17 @@ export default function DashboardLayout({
           >
             <Menu className="size-5" />
           </Button>
-          <span className="truncate text-sm font-semibold text-[#343a46]">{activeMerchant?.name ?? 'Concessionária'}</span>
+          <span className="truncate text-sm font-semibold text-[#343a46]">{activeMerchant?.name ?? 'Imobiliária'}</span>
         </div>
         <div className="flex items-center gap-3 sm:gap-5">
           <nav className="hidden items-center gap-5 sm:flex">
-            <Link href="/veiculos" className="text-xs font-semibold text-[#59637b] transition hover:text-[#b70011]">Catálogo ativo</Link>
-            <Link href="/marketplaces" className="text-xs font-semibold text-[#59637b] transition hover:text-[#b70011]">Negociações</Link>
+            <Link href="/imoveis" className="text-xs font-semibold text-[#59637b] transition hover:text-[#1d4ed8]">Imóveis</Link>
+            <Link href="/propostas" className="text-xs font-semibold text-[#59637b] transition hover:text-[#1d4ed8]">Interessados</Link>
           </nav>
           <Link href="/campanhas" aria-label="Notificações e campanhas" className="grid size-9 place-items-center rounded-lg text-[#59637b] transition hover:bg-[#f1f3f5] hover:text-[#191c1e]">
             <Bell className="size-[18px]" />
           </Link>
-          <Link href="/veiculos" aria-label="Buscar veículos" className="grid size-9 place-items-center rounded-lg text-[#59637b] transition hover:bg-[#f1f3f5] hover:text-[#191c1e]">
+          <Link href="/imoveis" aria-label="Buscar imóveis" className="grid size-9 place-items-center rounded-lg text-[#59637b] transition hover:bg-[#f1f3f5] hover:text-[#191c1e]">
             <Search className="size-[18px]" />
           </Link>
           <span aria-label={user?.name ?? 'Usuário'} className="grid size-9 place-items-center rounded-full bg-[#b70011] text-sm font-bold text-white">

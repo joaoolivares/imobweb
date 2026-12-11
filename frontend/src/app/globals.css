@@ -49,30 +49,30 @@ button, input, textarea, select { font: inherit; }
 	--radius: 0.5rem;
 }
 
-@keyframes revendawebcar-loading-drive {
+@keyframes imobweb-loading-drive {
 	0%, 100% { left: 0; }
 	50% { left: calc(100% - 2rem); }
 }
 
-@keyframes revendawebcar-loading-progress {
+@keyframes imobweb-loading-progress {
 	0% { transform: translateX(-110%); }
 	100% { transform: translateX(330%); }
 }
 
-.revendawebcar-loading-car {
-	animation: revendawebcar-loading-drive 1.8s ease-in-out infinite;
+.imobweb-loading-icon {
+	animation: imobweb-loading-drive 1.8s ease-in-out infinite;
 }
 
-.revendawebcar-loading-progress {
-	animation: revendawebcar-loading-progress 1.4s ease-in-out infinite;
+.imobweb-loading-progress {
+	animation: imobweb-loading-progress 1.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.revendawebcar-loading-car,
-	.revendawebcar-loading-progress {
+	.imobweb-loading-icon,
+	.imobweb-loading-progress {
 		animation: none;
 	}
-	.revendawebcar-loading-car { left: calc(50% - 1rem); }
+	.imobweb-loading-icon { left: calc(50% - 1rem); }
 }
 
 /* Rich text editor (settings > conteúdo da vitrine) */

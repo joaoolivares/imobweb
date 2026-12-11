@@ -6,11 +6,8 @@ import {
   Check,
   ChevronDown,
   LoaderCircle,
-  LayoutDashboard,
-  CarFront,
+  Building2,
   MessageSquareText,
-  ChartNoAxesCombined,
-  WalletCards,
   Megaphone,
   ShoppingBag,
   UsersRound,
@@ -22,12 +19,10 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { Role } from '@/lib/role';
 import { useState } from 'react';
-import Image from 'next/image';
 
 const workspaceItems = [
-  ['Painel de Controle', LayoutDashboard, '/dashboard'],
-  ['Estoque de Veículos', CarFront, '/veiculos'],
-  ['Propostas & Leads', MessageSquareText, '/propostas'],
+  ['Imóveis', Building2, '/imoveis'],
+  ['Interessados', MessageSquareText, '/propostas'],
   ['Conversas do chat', MessageSquareText, '/chat'],
 ] as const;
 
@@ -62,7 +57,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       setMerchantSearch('');
       onNavigate?.();
     } catch (error) {
-      setMerchantError(error instanceof Error ? error.message : 'Não foi possível trocar de revenda.');
+      setMerchantError(error instanceof Error ? error.message : 'Não foi possível trocar de imobiliária.');
     }
   };
 
@@ -70,7 +65,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     event.preventDefault();
     const name = newMerchantName.trim();
     if (name.length < 2) {
-      setMerchantError('Informe o nome da nova revenda (mínimo 2 caracteres).');
+      setMerchantError('Informe o nome da nova imobiliária (mínimo 2 caracteres).');
       return;
     }
     setMerchantError(null);
@@ -81,7 +76,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       setMerchantPickerOpen(false);
       onNavigate?.();
     } catch (error) {
-      setMerchantError(error instanceof Error ? error.message : 'Não foi possível criar a revenda.');
+      setMerchantError(error instanceof Error ? error.message : 'Não foi possível criar a imobiliária.');
     } finally {
       setCreatingMerchant(false);
     }
@@ -89,18 +84,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col px-3 pb-4 pt-5">
-      <Link href="/dashboard" onClick={onNavigate} className="mb-8 flex px-2">
-        <Image
-          src="/brand-logo.png"
-          alt="RevendaWebCar Gestão"
-          width={320}
-          height={85}
-          priority
-          className="h-auto w-full max-w-[220px]"
-        />
+      <Link href="/imoveis" onClick={onNavigate} className="mb-8 flex px-2">
+        <span className="flex items-center gap-2 text-[#1d4ed8]">
+          <Building2 className="size-7" aria-hidden="true" />
+          <span className="text-xl font-bold tracking-tight">ImobWeb</span>
+        </span>
       </Link>
       <div className="relative mb-5">
-        <span className="mb-1.5 block px-2 text-[10px] font-bold uppercase tracking-widest text-[#667085]">Revenda ativa</span>
+        <span className="mb-1.5 block px-2 text-[10px] font-bold uppercase tracking-widest text-[#667085]">Imobiliária ativa</span>
         <button
           type="button"
           aria-expanded={merchantPickerOpen}
@@ -111,7 +102,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         >
           <Store className="size-4 shrink-0 text-[#b70011]" />
           <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#343a46]">
-            {activeMerchant?.name ?? (merchants.length ? 'Selecione uma revenda' : 'Carregando revendas...')}
+            {activeMerchant?.name ?? (merchants.length ? 'Selecione uma imobiliária' : 'Carregando imobiliárias...')}
           </span>
           {switchingMerchant ? <LoaderCircle className="size-4 animate-spin text-[#667085]" /> : <ChevronDown className={`size-4 text-[#667085] transition ${merchantPickerOpen ? 'rotate-180' : ''}`} />}
         </button>
@@ -123,12 +114,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 autoFocus
                 value={merchantSearch}
                 onChange={(event) => setMerchantSearch(event.target.value)}
-                placeholder="Buscar revenda..."
-                aria-label="Buscar revenda"
+                placeholder="Buscar imobiliária..."
+                aria-label="Buscar imobiliária"
                 className="h-9 w-full rounded-lg bg-[#f1f3f5] pl-8 pr-2 text-xs text-[#191c1e] outline-none focus:ring-2 focus:ring-[#dc2626]/15"
               />
             </div>
-            <div role="listbox" aria-label="Revendas disponíveis" className="max-h-56 overflow-y-auto p-1.5">
+            <div role="listbox" aria-label="Imobiliárias disponíveis" className="max-h-56 overflow-y-auto p-1.5">
               {filteredMerchants.length ? filteredMerchants.map(merchant => (
                 <button
                   key={merchant.idSeller}
@@ -145,15 +136,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                   </span>
                   {merchant.idSeller === user?.tenantId && <Check className="size-4 shrink-0 text-[#b70011]" />}
                 </button>
-              )) : <p className="px-3 py-4 text-center text-xs text-[#667085]">Nenhuma revenda encontrada</p>}
+              )) : <p className="px-3 py-4 text-center text-xs text-[#667085]">Nenhuma imobiliária encontrada</p>}
             </div>
             {canManageWorkspace && (
               <form onSubmit={(event) => void handleMerchantCreate(event)} className="flex gap-2 border-t border-[#e8ebef] p-2">
                 <input
                   value={newMerchantName}
                   onChange={(event) => setNewMerchantName(event.target.value)}
-                  placeholder="Nome da nova revenda"
-                  aria-label="Nome da nova revenda"
+                  placeholder="Nome da nova imobiliária"
+                  aria-label="Nome da nova imobiliária"
                   maxLength={80}
                   className="h-9 min-w-0 flex-1 rounded-lg bg-[#f1f3f5] px-2.5 text-xs text-[#191c1e] outline-none focus:ring-2 focus:ring-[#dc2626]/15"
                 />
@@ -174,9 +165,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <p className="mb-2 px-3 pt-1 text-[10px] font-bold uppercase tracking-widest text-[#667085]">Workspace</p>
         {workspaceItems.map(([label, Icon, href]) => {
           const path = href.split('#')[0];
-          const isActive = href === '/dashboard'
-            ? pathname === '/dashboard' || pathname === '/'
-            : !href.includes('#') && pathname === path;
+          const isActive = pathname === path;
           return (
             <Link
               key={label}

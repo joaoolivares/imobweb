@@ -1,4 +1,4 @@
-// Prisma schema for RevendaWebCar SaaS
+// Prisma schema for ImobWeb SaaS
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,7 +7,7 @@ datasource db {
   provider = "postgresql"
 }
 
-// Tenant (loja/revenda/concessionária)
+// Tenant (imobiliária)
 model Tenant {
   id        String   @id @default(uuid())
   name      String
@@ -17,6 +17,7 @@ model Tenant {
 
   users                   User[]
   vehicles                Vehicle[]
+  properties              Property[]
   leads                   Lead[]
   sales                   VehicleSale[]
   campaigns               Campaign[]
@@ -32,6 +33,58 @@ model Tenant {
 
   @@index([name])
   @@index([slug])
+}
+
+model Property {
+  id              String                  @id @default(uuid())
+  tenantId        String
+  tenant          Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  publicSlug      String                  @unique
+  title           String
+  propertyType    PropertyType
+  transactionType PropertyTransactionType
+  status          PropertyStatus          @default(AVAILABLE)
+  price           Int
+  areaM2          Float?
+  bedrooms        Int                     @default(0)
+  bathrooms       Int                     @default(0)
+  parkingSpaces   Int                     @default(0)
+  description     String?
+  address         String?
+  neighborhood    String?
+  city            String?
+  state           String?
+  zipCode         String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  @@unique([id, tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, propertyType, transactionType])
+  @@index([tenantId, city])
+}
+
+enum PropertyType {
+  APARTMENT
+  HOUSE
+  LAND
+  COMMERCIAL
+  RURAL
+  OTHER
+}
+
+enum PropertyTransactionType {
+  SALE
+  RENT
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  RESERVED
+  RENTED
+  SOLD
+  INACTIVE
 }
 
 // Usuário do sistema

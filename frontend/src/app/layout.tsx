@@ -4,16 +4,16 @@ import { ThemeProvider } from '@/lib/theme-provider';
 import { AuthWrapper } from '@/components/AuthWrapper';
 
 export const metadata: Metadata = {
-  title: "Revenda Web Car",
-  description: "Sistema de revenda de carros online",
+  title: "ImobWeb",
+  description: "Gestão de imóveis para imobiliárias e corretores",
   icons: {
-    icon: '/brand-icon.png',
+    icon: '/imobweb-icon.svg',
   },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <body>
         <ThemeProvider>
           <AuthWrapper>{children}</AuthWrapper>

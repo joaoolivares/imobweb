@@ -83,8 +83,8 @@ async function bootstrap() {
   });
 
   const config = new DocumentBuilder()
-    .setTitle('RevendaWebCar API')
-    .setDescription('API da plataforma RevendaWebCar para gestão de revendas e veículos')
+    .setTitle('ImobWeb API')
+    .setDescription('API da plataforma ImobWeb para gestão de imobiliárias e imóveis')
     .setVersion('1.0')
     .addBearerAuth()
     .build();

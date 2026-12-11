@@ -2,13 +2,12 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { CarFront } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import { MerchantMembershipDto, UserDto } from '@/lib/auth.types';
 import { AuthContext } from '@/lib/authContext';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import Image from 'next/image';
 
-const AUTH_TOKEN_STORAGE_KEY = 'autocarro_access_token';
+const AUTH_TOKEN_STORAGE_KEY = 'imobweb_access_token';
 
 export function AuthWrapper({
   children,
@@ -186,7 +185,7 @@ export function AuthWrapper({
       });
       if (!response.ok) {
         const errorResponse = await response.json();
-        throw new Error(errorResponse.message || 'Não foi possível trocar de revenda.');
+        throw new Error(errorResponse.message || 'Não foi possível trocar de imobiliária.');
       }
 
       const { access_token: nextToken } = await response.json() as { access_token: string };
@@ -196,7 +195,7 @@ export function AuthWrapper({
         fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/merchants`, { headers }),
       ]);
       if (!profileResponse.ok || !merchantsResponse.ok) {
-        throw new Error('Não foi possível carregar o contexto da revenda.');
+        throw new Error('Não foi possível carregar o contexto da imobiliária.');
       }
 
       const [profile, merchantMemberships] = await Promise.all([
@@ -209,7 +208,7 @@ export function AuthWrapper({
       setMerchants(merchantMemberships);
       router.refresh();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erro ao trocar de revenda.';
+      const message = err instanceof Error ? err.message : 'Erro ao trocar de imobiliária.';
       setError(message);
       throw err;
     } finally {
@@ -226,7 +225,7 @@ export function AuthWrapper({
     if (!response.ok) {
       const errorResponse = await response.json().catch(() => ({}));
       const message = Array.isArray(errorResponse.message) ? errorResponse.message.join('; ') : errorResponse.message;
-      throw new Error(message || 'Não foi possível criar a revenda.');
+      throw new Error(message || 'Não foi possível criar a imobiliária.');
     }
     const created = await response.json() as MerchantMembershipDto;
     await switchMerchant(created.idSeller);
@@ -254,24 +253,20 @@ export function AuthWrapper({
     return (
       <div role="status" aria-live="polite" className="fixed inset-0 z-[100] grid place-items-center bg-[#f7f9fb] px-6 text-[#191c1e]">
         <div className="flex w-full max-w-sm flex-col items-center text-center">
-          <Image
-            src="/brand-logo.png"
-            alt="RevendaWebCar Gestão"
-            width={320}
-            height={85}
-            priority
-            className="mb-8 h-auto w-[260px] max-w-[80vw]"
-          />
+          <div className="mb-8 flex items-center gap-3 text-[#1d4ed8]">
+            <Building2 className="size-10" aria-hidden="true" />
+            <span className="text-3xl font-bold tracking-tight">ImobWeb</span>
+          </div>
           <div aria-hidden="true" className="relative mb-5 h-10 w-72 max-w-[75vw] overflow-hidden">
             <div className="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-[#cfd5dc]" />
-            <div className="revendawebcar-loading-car absolute bottom-1 flex w-8 items-center justify-center text-[#b70011]">
-              <CarFront className="size-7 drop-shadow-sm" />
+            <div className="imobweb-loading-icon absolute bottom-1 flex w-8 items-center justify-center text-[#1d4ed8]">
+              <Building2 className="size-7 drop-shadow-sm" />
             </div>
           </div>
-          <p className="text-sm font-semibold">Preparando seu showroom</p>
-          <p className="mt-1 text-xs text-[#667085]">Carregando seus dados e veículos...</p>
+          <p className="text-sm font-semibold">Preparando seu painel</p>
+          <p className="mt-1 text-xs text-[#667085]">Carregando seus dados e imóveis...</p>
           <div className="mt-5 h-1 w-40 overflow-hidden rounded-full bg-[#e3e7eb]">
-            <div className="revendawebcar-loading-progress h-full w-1/3 rounded-full bg-[#dc2626]" />
+            <div className="imobweb-loading-progress h-full w-1/3 rounded-full bg-[#1d4ed8]" />
           </div>
         </div>
       </div>

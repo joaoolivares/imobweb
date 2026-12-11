@@ -1,14 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Building2, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-
-const showroomImage =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuBURdLlqVVknMNL5HP8kqgj7k3Dcp3H2zUr7_eWzmF0u3WlU7mMjW2POPrBmLeLkeLtD4QBvsXxiUVwhepPhTbxtABne-zH2W5kg8v1LYNcOshGPErGk9HtHFtQtYZxy7uagMPtONSj-rXydImkzQP7ez1-ZUBhZwTzo7x9swdMvf9M3tspoXb8np2j-N_H3YLUWP2nNi0DNXwvaSYLmtMr0Qt3HfWK17XBwQjInk1Kcv7WmiaqihX5mQ';
 
 export default function LoginPage() {
   const { login, loading, error } = useAuth();
@@ -31,37 +27,26 @@ export default function LoginPage() {
   return (
     <main className="min-h-dvh w-full bg-[#f7f9fb] font-sans text-[#191c1e]" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
       <section className="flex min-h-dvh w-full flex-col overflow-hidden bg-white lg:flex-row">
-        <div className="relative flex min-h-64 flex-col justify-between overflow-hidden bg-[#263b3b] sm:min-h-80 lg:min-h-dvh lg:w-[56%]">
-          <div
-            role="img"
-            aria-label="Carro esportivo vermelho em uma estrada entre montanhas"
-            className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: `url("${showroomImage}")` }}
-          ></div>
-          <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/55" />
+        <div className="relative flex min-h-64 flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0f172a] via-[#1e3a8a] to-[#2563eb] sm:min-h-80 lg:min-h-dvh lg:w-[56%]">
+          <div aria-hidden="true" className="absolute -right-20 top-1/4 size-96 rounded-full border border-white/10" />
+          <div aria-hidden="true" className="absolute -right-6 top-[30%] size-64 rounded-full border border-white/10" />
 
           <div className="relative z-10 p-6 sm:p-8">
-            <div className="inline-flex rounded-xl bg-white/90 p-2.5 shadow-sm backdrop-blur-md">
-              <Image
-                src="/brand-logo.png"
-                alt="RevendaWebCar"
-                width={320}
-                height={85}
-                priority
-                className="h-auto w-[240px] max-w-[72vw]"
-              />
+            <div className="inline-flex items-center gap-2 rounded-xl bg-white/95 px-4 py-3 text-[#1d4ed8] shadow-sm backdrop-blur-md">
+              <Building2 className="size-6" aria-hidden="true" />
+              <span className="text-xl font-bold tracking-tight">ImobWeb</span>
             </div>
           </div>
 
           <div className="relative z-10 p-6 sm:p-8">
             <div className="inline-flex items-center gap-3 rounded-xl bg-white/90 px-4 py-3 text-[#191c1e] shadow-lg backdrop-blur-md">
               <span className="relative flex size-2.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#dc2626] opacity-50" />
-                <span className="relative inline-flex size-2.5 rounded-full bg-[#b70011]" />
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#2563eb] opacity-50" />
+                <span className="relative inline-flex size-2.5 rounded-full bg-[#1d4ed8]" />
               </span>
               <span className="flex flex-col">
-                <span className="text-xs font-semibold">Showroom conectado</span>
-                <span className="text-[11px] text-[#51596f]">Gestão e inteligência automotiva</span>
+                <span className="text-xs font-semibold">Painel imobiliário conectado</span>
+                <span className="text-[11px] text-[#51596f]">Gestão de imóveis e clientes</span>
               </span>
             </div>
           </div>
@@ -112,7 +97,7 @@ export default function LoginPage() {
                     autoComplete="username"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="ex: contato@revenda.com.br"
+                    placeholder="ex: contato@imobiliaria.com.br"
                     required
                     autoFocus
                     className="h-12 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
@@ -176,7 +161,7 @@ export default function LoginPage() {
               <ShieldCheck aria-hidden="true" className="size-3.5 text-[#b70011]" />
               Ambiente protegido
             </span>
-            <span>RevendaWebCar · Gestão de veículos</span>
+            <span>ImobWeb · Gestão imobiliária</span>
           </div>
         </div>
       </section>

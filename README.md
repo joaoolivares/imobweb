@@ -1,4 +1,12 @@
-"# RevendaWebCar" 
+"# ImobWeb
+
+Sistema de gestão imobiliária para corretores e imobiliárias. Este repositório foi iniciado a partir do projeto Autocarro; a migração de funcionalidades ainda está em andamento.
+
+## Primeiro fluxo: carteira de imóveis
+
+O painel permite cadastrar, listar, pesquisar, editar e excluir imóveis por imobiliária. Cada imóvel registra tipo, finalidade (venda ou aluguel), status, preço, área, características e localização. Os endpoints autenticados estão em `/properties`; a documentação Swagger fica em `/api`.
+
+O acesso aos imóveis respeita o tenant da sessão. Para aplicar o schema novo em um banco existente, execute as migrations pelo processo padrão do ambiente (`prisma migrate deploy`)."
 
 ## Desenvolvimento com Docker
 
@@ -22,6 +30,8 @@ O Compose inicia PostgreSQL, aplica as migrations, e sobe a API, o BFF e o front
 Os fontes do back-end, do front-end e da storefront são montados nos containers para desenvolvimento com recarga automática. Os dados do PostgreSQL ficam no volume `postgres_data`; as dependências ficam em volumes separados. Para parar os serviços sem apagar os dados, execute `docker compose down`.
 
 As credenciais e chaves padrão do `.env.example` são apenas para desenvolvimento local; troque-as antes de expor os serviços.
+
+> As integrações e instruções abaixo que mencionam veículos, FIPE, campanhas automotivas ou marketplaces ainda pertencem à base original e não fazem parte do fluxo imobiliário inicial. Elas serão adaptadas ou removidas nas próximas etapas; não use essas integrações como configuração de produção do ImobWeb.
 
 ## Usar PostgreSQL do Supabase
 
