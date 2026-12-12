@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ImagePlus, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,13 +18,17 @@ import {
 
 type PropertyFormProps = {
   initialData?: PropertyData;
-  onSubmit: (data: PropertyInput) => Promise<void>;
+  onSubmit: (data: PropertyInput, photos: File[]) => Promise<void>;
+  onRemovePhoto?: (photoId: string) => Promise<void>;
   onCancel: () => void;
 };
 
 const optionalText = (value: string) => value.trim() || null;
+const allowedPhotoTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
-export function PropertyForm({ initialData, onSubmit, onCancel }: PropertyFormProps) {
+type SelectedPhoto = { file: File; previewUrl: string };
+
+export function PropertyForm({ initialData, onSubmit, onRemovePhoto, onCancel }: PropertyFormProps) {
   const [title, setTitle] = useState(initialData?.title ?? '');
   const [propertyType, setPropertyType] = useState<PropertyInput['propertyType']>(initialData?.propertyType ?? 'APARTMENT');
   const [transactionType, setTransactionType] = useState<PropertyInput['transactionType']>(initialData?.transactionType ?? 'SALE');
@@ -39,8 +44,65 @@ export function PropertyForm({ initialData, onSubmit, onCancel }: PropertyFormPr
   const [city, setCity] = useState(initialData?.city ?? '');
   const [state, setState] = useState(initialData?.state ?? '');
   const [zipCode, setZipCode] = useState(initialData?.zipCode ?? '');
+  const [existingPhotos, setExistingPhotos] = useState(initialData?.media ?? []);
+  const [selectedPhotos, setSelectedPhotos] = useState<SelectedPhoto[]>([]);
+  const [removingPhotoId, setRemovingPhotoId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const selectedPhotosRef = useRef(selectedPhotos);
+
+  useEffect(() => {
+    selectedPhotosRef.current = selectedPhotos;
+  }, [selectedPhotos]);
+
+  useEffect(() => () => {
+    selectedPhotosRef.current.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+  }, []);
+
+  const handlePhotoSelection = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    if (!files.length) return;
+
+    if (files.some((file) => !allowedPhotoTypes.has(file.type))) {
+      setError('Use fotos nos formatos JPG, PNG, WEBP ou GIF.');
+      return;
+    }
+    if (files.some((file) => file.size > 10 * 1024 * 1024)) {
+      setError('Cada foto deve ter no máximo 10 MB.');
+      return;
+    }
+    if (existingPhotos.length + selectedPhotos.length + files.length > 10) {
+      setError('O imóvel pode ter no máximo 10 fotos.');
+      return;
+    }
+
+    setSelectedPhotos((current) => [
+      ...current,
+      ...files.map((file) => ({ file, previewUrl: URL.createObjectURL(file) })),
+    ]);
+    setError(null);
+  };
+
+  const removeSelectedPhoto = (index: number) => {
+    const photo = selectedPhotos[index];
+    if (photo) URL.revokeObjectURL(photo.previewUrl);
+    setSelectedPhotos((current) => current.filter((_, photoIndex) => photoIndex !== index));
+  };
+
+  const removeExistingPhoto = async (photoId: string) => {
+    if (!onRemovePhoto) return;
+    setRemovingPhotoId(photoId);
+    setError(null);
+    try {
+      await onRemovePhoto(photoId);
+      setExistingPhotos((current) => current.filter((photo) => photo.id !== photoId));
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : 'Não foi possível remover a foto.');
+    } finally {
+      setRemovingPhotoId(null);
+    }
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -75,7 +137,7 @@ export function PropertyForm({ initialData, onSubmit, onCancel }: PropertyFormPr
         city: optionalText(city),
         state: optionalText(state)?.toUpperCase() ?? null,
         zipCode: optionalText(zipCode),
-      });
+      }, selectedPhotos.map(({ file }) => file));
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Não foi possível salvar o imóvel.');
     } finally {
@@ -136,6 +198,80 @@ export function PropertyForm({ initialData, onSubmit, onCancel }: PropertyFormPr
         </div>
       </section>
 
+      <section className="space-y-4 rounded-xl border border-[#e0e3e5] bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-[#191c1e]">Fotos do imóvel</h2>
+            <p className="mt-1 text-xs text-[#667085]">A primeira foto será usada como capa. Até 10 imagens, 10 MB cada.</p>
+          </div>
+          <span className="rounded-full bg-[#eff4ff] px-2.5 py-1 text-[11px] font-semibold text-[#1d4ed8]">
+            {existingPhotos.length + selectedPhotos.length} de 10
+          </span>
+        </div>
+        <label
+          htmlFor="property-photos"
+          className={`flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[#b9c9e8] bg-[#f8faff] px-4 text-sm font-semibold text-[#1d4ed8] hover:bg-[#eff4ff] ${existingPhotos.length + selectedPhotos.length >= 10 ? 'pointer-events-none opacity-50' : ''}`}
+        >
+          <ImagePlus className="size-5" />
+          Selecionar fotos
+        </label>
+        <input
+          id="property-photos"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          multiple
+          disabled={existingPhotos.length + selectedPhotos.length >= 10}
+          onChange={handlePhotoSelection}
+          className="sr-only"
+        />
+        {(existingPhotos.length > 0 || selectedPhotos.length > 0) && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {existingPhotos.map((photo, index) => (
+              <div key={photo.id} className="relative aspect-square overflow-hidden rounded-lg bg-[#edf1f7]">
+                <div
+                  role="img"
+                  aria-label={`Foto do imóvel ${index + 1}`}
+                  className="size-full bg-cover bg-center"
+                  style={{ backgroundImage: `url("${photo.url}")` }}
+                />
+                {index === 0 && <span className="absolute bottom-2 left-2 rounded bg-black/65 px-2 py-1 text-[10px] font-semibold text-white">Capa</span>}
+                {onRemovePhoto && (
+                  <button
+                    type="button"
+                    aria-label={`Remover foto salva ${index + 1}`}
+                    disabled={removingPhotoId === photo.id || saving}
+                    onClick={() => void removeExistingPhoto(photo.id)}
+                    className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-white/95 text-[#b42318] shadow disabled:opacity-50"
+                  >
+                    {removingPhotoId === photo.id ? <X className="size-4 animate-pulse" /> : <Trash2 className="size-4" />}
+                  </button>
+                )}
+              </div>
+            ))}
+            {selectedPhotos.map(({ file, previewUrl }, index) => (
+              <div key={`${file.name}-${index}`} className="relative aspect-square overflow-hidden rounded-lg bg-[#edf1f7]">
+                <div
+                  role="img"
+                  aria-label={`Nova foto ${index + 1}`}
+                  className="size-full bg-cover bg-center"
+                  style={{ backgroundImage: `url("${previewUrl}")` }}
+                />
+                {existingPhotos.length === 0 && index === 0 && <span className="absolute bottom-2 left-2 rounded bg-black/65 px-2 py-1 text-[10px] font-semibold text-white">Capa</span>}
+                <button
+                  type="button"
+                  aria-label={`Remover nova foto ${index + 1}`}
+                  disabled={saving}
+                  onClick={() => removeSelectedPhoto(index)}
+                  className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-white/95 text-[#b42318] shadow disabled:opacity-50"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       <section className="grid gap-4 rounded-xl border border-[#e0e3e5] bg-white p-5 sm:grid-cols-2">
         <h2 className="text-base font-semibold text-[#191c1e] sm:col-span-2">Localização</h2>
         <div className="space-y-2 sm:col-span-2">
@@ -161,7 +297,7 @@ export function PropertyForm({ initialData, onSubmit, onCancel }: PropertyFormPr
       </section>
 
       <div className="flex flex-wrap justify-end gap-3">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>Cancelar</Button>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={saving || Boolean(removingPhotoId)}>Cancelar</Button>
         <Button type="submit" disabled={saving} className="bg-[#1d4ed8] text-white hover:bg-[#1e40af]">
           {saving ? 'Salvando...' : initialData ? 'Salvar alterações' : 'Cadastrar imóvel'}
         </Button>

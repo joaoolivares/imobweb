@@ -1,4 +1,5 @@
 import { PropertyStatus, PropertyTransactionType, PropertyType } from '@prisma/client';
+import { PropertyMediaResponseDto } from '../../media/dto/property-media.response.dto';
 
 export class PropertyResponseDto {
   id!: string;
@@ -19,6 +20,7 @@ export class PropertyResponseDto {
   city!: string | null;
   state!: string | null;
   zipCode!: string | null;
+  media!: PropertyMediaResponseDto[];
   createdAt!: Date;
   updatedAt!: Date;
 }

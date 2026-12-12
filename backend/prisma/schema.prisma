@@ -18,6 +18,7 @@ model Tenant {
   users                   User[]
   vehicles                Vehicle[]
   properties              Property[]
+  propertyMedia           PropertyMedia[]
   leads                   Lead[]
   sales                   VehicleSale[]
   campaigns               Campaign[]
@@ -58,11 +59,34 @@ model Property {
   createdAt       DateTime                @default(now())
   updatedAt       DateTime                @updatedAt
 
+  media PropertyMedia[]
+
   @@unique([id, tenantId])
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
   @@index([tenantId, propertyType, transactionType])
   @@index([tenantId, city])
+}
+
+model PropertyMedia {
+  id         String   @id @default(uuid())
+  tenantId   String
+  propertyId String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  url        String
+  storageKey String
+  position   Int      @default(0)
+  filename   String
+  mimeType   String
+  size       Int
+  width      Int?
+  height     Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([id, tenantId])
+  @@index([tenantId, propertyId, position])
 }
 
 enum PropertyType {

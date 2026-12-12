@@ -12,7 +12,12 @@ describe('PropertiesService', () => {
     create: jest.fn(),
   };
   const prisma = { property } as unknown as PrismaService;
-  const service = new PropertiesService(prisma);
+  const storage = {
+    upload: jest.fn(),
+    delete: jest.fn(),
+    getUrl: jest.fn(),
+  };
+  const service = new PropertiesService(prisma, storage);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -24,9 +29,9 @@ describe('PropertiesService', () => {
     await expect(service.findOne('tenant-a', 'property-id')).rejects.toBeInstanceOf(
       NotFoundException
     );
-    expect(property.findFirst).toHaveBeenCalledWith({
-      where: { id: 'property-id', tenantId: 'tenant-a' },
-    });
+    expect(property.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'property-id', tenantId: 'tenant-a' } })
+    );
   });
 
   it('applies the tenant boundary to paginated property searches', async () => {

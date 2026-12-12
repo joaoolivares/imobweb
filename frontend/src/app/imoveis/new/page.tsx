@@ -10,11 +10,25 @@ export default function NewPropertyPage() {
   const { fetch: authFetch } = useAuth();
   const router = useRouter();
 
-  const handleSubmit = async (data: PropertyInput) => {
+  const handleSubmit = async (data: PropertyInput, photos: File[]) => {
+    let requestBody: BodyInit;
+    const headers: Record<string, string> = {};
+    if (photos.length) {
+      const formData = new FormData();
+      Object.entries(data).forEach(([key, value]) => {
+        if (value !== null && value !== undefined) formData.append(key, String(value));
+      });
+      photos.forEach((photo) => formData.append('files', photo));
+      requestBody = formData;
+    } else {
+      headers['Content-Type'] = 'application/json';
+      requestBody = JSON.stringify(data);
+    }
+
     const response = await authFetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/properties`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
+      headers,
+      body: requestBody,
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {

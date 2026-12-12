@@ -1,28 +1,35 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, Property } from '@prisma/client';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, Property, PropertyMedia } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { StorageProvider, STORAGE_PROVIDER } from '../media/storage-provider';
 import { CreatePropertyDto } from './dto/create-property.dto';
 import { ListPropertiesDto } from './dto/list-properties.dto';
 import { PaginatedPropertiesDto, PropertyResponseDto } from './dto/property.response.dto';
 import { UpdatePropertyDto } from './dto/update-property.dto';
 
+type PropertyWithMedia = Property & { media?: PropertyMedia[] };
+
 @Injectable()
 export class PropertiesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(STORAGE_PROVIDER) private readonly storage: StorageProvider
+  ) {}
 
   async create(tenantId: string, dto: CreatePropertyDto): Promise<PropertyResponseDto> {
+    let property: Property;
     try {
-      const property = await this.prisma.property.create({
+      property = await this.prisma.property.create({
         data: {
           ...dto,
           publicSlug: await this.generatePublicSlug(dto.title),
           tenantId,
         },
       });
-      return this.toResponse(property);
     } catch (error) {
       this.throwConflict(error);
     }
+    return this.toResponse(property);
   }
 
   async findAll(tenantId: string, query: ListPropertiesDto): Promise<PaginatedPropertiesDto> {
@@ -52,12 +59,17 @@ export class PropertiesService {
         orderBy,
         skip: (page - 1) * limit,
         take: limit,
+        include: {
+          media: {
+            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          },
+        },
       }),
       this.prisma.property.count({ where }),
     ]);
 
     return {
-      data: properties.map(property => this.toResponse(property)),
+      data: await Promise.all(properties.map(property => this.toResponse(property))),
       page,
       limit,
       total,
@@ -66,7 +78,14 @@ export class PropertiesService {
   }
 
   async findOne(tenantId: string, id: string): Promise<PropertyResponseDto> {
-    const property = await this.prisma.property.findFirst({ where: { id, tenantId } });
+    const property = await this.prisma.property.findFirst({
+      where: { id, tenantId },
+      include: {
+        media: {
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+        },
+      },
+    });
     if (!property) {
       throw new NotFoundException('Imóvel não encontrado.');
     }
@@ -75,15 +94,21 @@ export class PropertiesService {
 
   async update(tenantId: string, id: string, dto: UpdatePropertyDto): Promise<PropertyResponseDto> {
     await this.ensureExists(tenantId, id);
+    let property: PropertyWithMedia;
     try {
-      const property = await this.prisma.property.update({
+      property = await this.prisma.property.update({
         where: { id_tenantId: { id, tenantId } },
         data: dto,
+        include: {
+          media: {
+            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          },
+        },
       });
-      return this.toResponse(property);
     } catch (error) {
       this.throwConflict(error);
     }
+    return this.toResponse(property);
   }
 
   async remove(tenantId: string, id: string): Promise<PropertyResponseDto> {
@@ -118,7 +143,24 @@ export class PropertiesService {
     return slug;
   }
 
-  private toResponse(property: Property): PropertyResponseDto {
+  private async toResponse(property: PropertyWithMedia): Promise<PropertyResponseDto> {
+    const media = await Promise.all(
+      (property.media ?? []).map(async photo => ({
+        id: photo.id,
+        propertyId: photo.propertyId,
+        url: photo.storageKey.startsWith('tenants/')
+          ? await this.storage.getUrl(photo.storageKey)
+          : photo.url,
+        position: photo.position,
+        filename: photo.filename,
+        mimeType: photo.mimeType,
+        size: photo.size,
+        width: photo.width,
+        height: photo.height,
+        createdAt: photo.createdAt,
+        updatedAt: photo.updatedAt,
+      }))
+    );
     return {
       id: property.id,
       tenantId: property.tenantId,
@@ -138,6 +180,7 @@ export class PropertiesService {
       city: property.city,
       state: property.state,
       zipCode: property.zipCode,
+      media,
       createdAt: property.createdAt,
       updatedAt: property.updatedAt,
     };

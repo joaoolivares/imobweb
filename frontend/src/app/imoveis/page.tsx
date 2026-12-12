@@ -137,7 +137,16 @@ export default function PropertiesPage() {
               {properties.map((property) => (
                 <article key={property.id} className="overflow-hidden rounded-xl border border-[#e0e3e5] bg-white shadow-sm">
                   <div className="flex min-h-32 items-center justify-center bg-[#eff4ff]">
-                    <Building2 className="size-12 text-[#6b8ed6]" aria-hidden="true" />
+                    {property.media?.[0]?.url ? (
+                      <div
+                        role="img"
+                        aria-label={`Foto de capa: ${property.title}`}
+                        className="min-h-48 w-full bg-cover bg-center"
+                        style={{ backgroundImage: `url("${property.media[0].url}")` }}
+                      />
+                    ) : (
+                      <Building2 className="size-12 text-[#6b8ed6]" aria-hidden="true" />
+                    )}
                   </div>
                   <div className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-3">

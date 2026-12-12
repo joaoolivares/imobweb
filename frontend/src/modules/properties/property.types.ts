@@ -28,6 +28,20 @@ export type PropertyType = typeof PROPERTY_TYPES[number];
 export type PropertyTransactionType = typeof PROPERTY_TRANSACTION_TYPES[number];
 export type PropertyStatus = typeof PROPERTY_STATUSES[number];
 
+export interface PropertyPhotoData {
+  id: string;
+  propertyId: string;
+  url: string;
+  position: number;
+  filename: string;
+  mimeType: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface PropertyData {
   id: string;
   tenantId: string;
@@ -47,13 +61,14 @@ export interface PropertyData {
   city: string | null;
   state: string | null;
   zipCode: string | null;
+  media: PropertyPhotoData[];
   createdAt: string;
   updatedAt: string;
 }
 
 export type PropertyInput = Omit<
   PropertyData,
-  'id' | 'tenantId' | 'publicSlug' | 'createdAt' | 'updatedAt'
+  'id' | 'tenantId' | 'publicSlug' | 'media' | 'createdAt' | 'updatedAt'
 >;
 
 export interface PaginatedProperties {
