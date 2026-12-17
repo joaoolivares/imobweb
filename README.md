@@ -1,6 +1,6 @@
 "# ImobWeb
 
-Sistema de gestão imobiliária para corretores e imobiliárias. Este repositório foi iniciado a partir do projeto Autocarro; a migração de funcionalidades ainda está em andamento.
+Sistema de gestão imobiliária para corretores e imobiliárias. Este repositório foi iniciado a partir do projeto Autocarro; a migração de funcionalidades ainda está em andamento. O plano das próximas adaptações está em [ROADMAP_IMOBWEB.md](./ROADMAP_IMOBWEB.md).
 
 ## Primeiro fluxo: carteira de imóveis
 
