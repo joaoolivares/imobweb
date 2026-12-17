@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { CalendarDays, CarFront, LoaderCircle, Mail, MessageCircle, X } from 'lucide-react';
+import { Building2, CalendarDays, CarFront, LoaderCircle, Mail, MessageCircle, X } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { formatCurrency, formatDateTime, getStage, getStageLabel, whatsappUrl } from '@/lib/leads';
 import type { Lead } from '@/lib/leads';
@@ -100,7 +100,8 @@ export default function LeadDrawer({ leadId, onClose }: LeadDrawerProps) {
               {lead.phone && <div className="flex justify-between gap-3"><dt className="text-[#667085]">Telefone</dt><dd>{lead.phone}</dd></div>}
               {lead.email && <div className="flex justify-between gap-3"><dt className="text-[#667085]">E-mail</dt><dd className="truncate">{lead.email}</dd></div>}
               {lead.source && <div className="flex justify-between gap-3"><dt className="text-[#667085]">Origem</dt><dd>{lead.source}</dd></div>}
-              {lead.vehicle && <div className="flex justify-between gap-3"><dt className="flex items-center gap-1 text-[#667085]"><CarFront className="size-3.5" /> Veículo</dt><dd>{lead.vehicle.brand} {lead.vehicle.model} {lead.vehicle.year}</dd></div>}
+              {lead.property && <div className="flex justify-between gap-3"><dt className="flex items-center gap-1 text-[#667085]"><Building2 className="size-3.5" /> Imóvel</dt><dd className="text-right">{lead.property.title}{lead.property.city ? ` · ${lead.property.city}` : ''}</dd></div>}
+              {!lead.property && lead.vehicle && <div className="flex justify-between gap-3"><dt className="flex items-center gap-1 text-[#667085]"><CarFront className="size-3.5" /> Veículo</dt><dd>{lead.vehicle.brand} {lead.vehicle.model} {lead.vehicle.year}</dd></div>}
               {lead.visitAt && <div className="flex justify-between gap-3"><dt className="flex items-center gap-1 text-[#667085]"><CalendarDays className="size-3.5" /> Visita</dt><dd>{formatDateTime(lead.visitAt)}</dd></div>}
               {lead.proposalAmount != null && <div className="flex justify-between gap-3"><dt className="text-[#667085]">Proposta</dt><dd className="font-semibold">{formatCurrency(lead.proposalAmount)}</dd></div>}
               {lead.lostReason && <div className="flex justify-between gap-3"><dt className="text-[#667085]">Motivo da perda</dt><dd className="text-right">{lead.lostReason}</dd></div>}

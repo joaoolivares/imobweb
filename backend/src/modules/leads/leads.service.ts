@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { LeadActivityType, LeadStatus, Prisma } from '@prisma/client';
 import { AuthenticatedUser } from '../../common/authenticated-user';
 import { PrismaService } from '../../database/prisma.service';
@@ -18,11 +23,22 @@ export const LEAD_PIPELINE: LeadStatus[] = [
 const CLOSED_STATUSES: LeadStatus[] = [LeadStatus.WON, LeadStatus.LOST];
 const BOARD_LIMIT = 1000;
 const VEHICLE_SELECT = { brand: true, model: true, year: true, price: true };
+const PROPERTY_SELECT = {
+  title: true,
+  propertyType: true,
+  transactionType: true,
+  status: true,
+  price: true,
+  neighborhood: true,
+  city: true,
+  state: true,
+};
 
 export interface LeadBoardFilters {
   search?: string;
   source?: string;
   vehicleId?: string;
+  propertyId?: string;
 }
 
 export interface ChatLeadInput {
@@ -45,7 +61,10 @@ export class LeadsService {
       },
       orderBy: [{ needsAction: 'desc' }, { createdAt: 'desc' }],
       take: Math.min(Math.max(limit, 1), 100),
-      include: { vehicle: { select: VEHICLE_SELECT } },
+      include: {
+        vehicle: { select: VEHICLE_SELECT },
+        property: { select: PROPERTY_SELECT },
+      },
     });
   }
 
@@ -56,6 +75,7 @@ export class LeadsService {
         tenantId,
         ...(filters.source ? { source: filters.source } : {}),
         ...(filters.vehicleId ? { vehicleId: filters.vehicleId } : {}),
+        ...(filters.propertyId ? { propertyId: filters.propertyId } : {}),
         ...(search
           ? {
               OR: [
@@ -68,7 +88,10 @@ export class LeadsService {
       },
       orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
       take: BOARD_LIMIT,
-      include: { vehicle: { select: VEHICLE_SELECT } },
+      include: {
+        vehicle: { select: VEHICLE_SELECT },
+        property: { select: PROPERTY_SELECT },
+      },
     });
 
     const now = Date.now();
@@ -76,7 +99,9 @@ export class LeadsService {
       ...lead,
       needsAction:
         lead.needsAction ||
-        (lead.status === LeadStatus.VISIT_SCHEDULED && !!lead.visitAt && lead.visitAt.getTime() < now),
+        (lead.status === LeadStatus.VISIT_SCHEDULED &&
+          !!lead.visitAt &&
+          lead.visitAt.getTime() < now),
     }));
 
     return {
@@ -97,6 +122,7 @@ export class LeadsService {
       where: { id, tenantId },
       include: {
         vehicle: { select: VEHICLE_SELECT },
+        property: { select: PROPERTY_SELECT },
         activities: { orderBy: { createdAt: 'desc' } },
       },
     });
@@ -106,6 +132,7 @@ export class LeadsService {
 
   async create(tenantId: string, dto: CreateLeadDto) {
     if (dto.vehicleId) await this.ensureVehicle(tenantId, dto.vehicleId);
+    if (dto.propertyId) await this.ensureProperty(tenantId, dto.propertyId);
     return this.prisma.lead.create({
       data: {
         ...dto,
@@ -115,13 +142,17 @@ export class LeadsService {
         needsAction: true,
         position: LeadsService.topPosition(),
       },
-      include: { vehicle: { select: VEHICLE_SELECT } },
+      include: {
+        vehicle: { select: VEHICLE_SELECT },
+        property: { select: PROPERTY_SELECT },
+      },
     });
   }
 
   async update(user: AuthenticatedUser, id: string, dto: UpdateLeadDto) {
     const lead = await this.findOwned(user.tenantId, id);
     if (dto.vehicleId) await this.ensureVehicle(user.tenantId, dto.vehicleId);
+    if (dto.propertyId) await this.ensureProperty(user.tenantId, dto.propertyId);
 
     const { status, visitAt, proposalAmount, lostReason, needsAction, ...details } = dto;
     if (status && status !== lead.status) {
@@ -138,7 +169,10 @@ export class LeadsService {
         ...(proposalAmount !== undefined ? { proposalAmount } : {}),
         ...(lostReason !== undefined ? { lostReason } : {}),
       },
-      include: { vehicle: { select: VEHICLE_SELECT } },
+      include: {
+        vehicle: { select: VEHICLE_SELECT },
+        property: { select: PROPERTY_SELECT },
+      },
     });
   }
 
@@ -228,7 +262,11 @@ export class LeadsService {
   ) {
     const statusChanged = dto.status !== lead.status;
 
-    if (statusChanged && CLOSED_STATUSES.includes(lead.status) && ![Role.OWNER, Role.ADMIN].includes(user.role)) {
+    if (
+      statusChanged &&
+      CLOSED_STATUSES.includes(lead.status) &&
+      ![Role.OWNER, Role.ADMIN].includes(user.role)
+    ) {
       throw new ForbiddenException('Only owners and admins can reopen a closed lead');
     }
 
@@ -254,7 +292,9 @@ export class LeadsService {
     const effectiveVisitAt = visitAt ?? lead.visitAt;
     const needsAction =
       dto.status === LeadStatus.NEW ||
-      (dto.status === LeadStatus.VISIT_SCHEDULED && !!effectiveVisitAt && effectiveVisitAt.getTime() < Date.now());
+      (dto.status === LeadStatus.VISIT_SCHEDULED &&
+        !!effectiveVisitAt &&
+        effectiveVisitAt.getTime() < Date.now());
 
     const update = this.prisma.lead.update({
       where: { id: lead.id },
@@ -265,7 +305,11 @@ export class LeadsService {
         needsAction: CLOSED_STATUSES.includes(dto.status) ? false : needsAction,
         ...(visitAt ? { visitAt } : {}),
         ...(dto.proposalAmount !== undefined ? { proposalAmount: dto.proposalAmount } : {}),
-        ...(dto.status === LeadStatus.LOST ? { lostReason } : statusChanged ? { lostReason: null } : {}),
+        ...(dto.status === LeadStatus.LOST
+          ? { lostReason }
+          : statusChanged
+            ? { lostReason: null }
+            : {}),
         ...(statusChanged ? { statusChangedAt: new Date() } : {}),
       },
     });
@@ -314,5 +358,11 @@ export class LeadsService {
     const vehicle = await this.prisma.vehicle.findFirst({ where: { id: vehicleId, tenantId } });
     if (!vehicle) throw new NotFoundException(`Vehicle with ID ${vehicleId} not found`);
     return vehicle;
+  }
+
+  private async ensureProperty(tenantId: string, propertyId: string) {
+    const property = await this.prisma.property.findFirst({ where: { id: propertyId, tenantId } });
+    if (!property) throw new NotFoundException(`Property with ID ${propertyId} not found`);
+    return property;
   }
 }

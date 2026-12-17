@@ -56,6 +56,19 @@ type VehicleRecord = {
   viewCount: number;
 };
 
+type PropertyRecord = {
+  id: string;
+  tenantId: string;
+  title: string;
+  propertyType: string;
+  transactionType: string;
+  status: string;
+  price: number;
+  neighborhood: string | null;
+  city: string | null;
+  state: string | null;
+};
+
 type VehicleSaleRecord = {
   id: string;
   tenantId: string;
@@ -69,6 +82,7 @@ type LeadRecord = {
   id: string;
   tenantId: string;
   vehicleId: string | null;
+  propertyId: string | null;
   name: string;
   phone: string | null;
   email: string | null;
@@ -99,6 +113,7 @@ type LeadActivityRecord = {
 
 type LeadInclude = {
   vehicle?: { select?: Record<string, boolean> };
+  property?: { select?: Record<string, boolean> };
   activities?: unknown;
 };
 
@@ -106,6 +121,7 @@ type LeadWhere = {
   tenantId: string;
   source?: string;
   vehicleId?: string;
+  propertyId?: string;
   id?: { not?: string };
   status?: string | { notIn?: string[] };
   OR?: Array<Partial<Record<'name' | 'email' | 'phone', { contains: string }>>>;
@@ -183,7 +199,13 @@ function matchesVehicle(vehicle: VehicleRecord, where: VehicleWhere): boolean {
   if (where.id && vehicle.id !== where.id) return false;
   if (where.publicSlug && vehicle.publicSlug !== where.publicSlug) return false;
   if (typeof where.status === 'string' && vehicle.status !== where.status) return false;
-  if (where.status && typeof where.status !== 'string' && where.status.in && !where.status.in.includes(vehicle.status)) return false;
+  if (
+    where.status &&
+    typeof where.status !== 'string' &&
+    where.status.in &&
+    !where.status.in.includes(vehicle.status)
+  )
+    return false;
   if (where.year && vehicle.year !== where.year) return false;
   for (const [field, filter] of [
     ['brand', where.brand],
@@ -220,6 +242,7 @@ export class InMemoryPrisma {
   tenants: TenantRecord[] = [];
   tenantMemberships: TenantMembershipRecord[] = [];
   vehicles: VehicleRecord[] = [];
+  properties: PropertyRecord[] = [];
   sales: VehicleSaleRecord[] = [];
   leads: LeadRecord[] = [];
   leadActivities: LeadActivityRecord[] = [];
@@ -267,7 +290,13 @@ export class InMemoryPrisma {
         .filter(user => user.tenantId === where.tenantId)
         .map(user => pick(user, select));
     },
-    create: async ({ data }: { data: Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt' | 'isActive'> & { isActive?: boolean } }) => {
+    create: async ({
+      data,
+    }: {
+      data: Omit<UserRecord, 'id' | 'createdAt' | 'updatedAt' | 'isActive'> & {
+        isActive?: boolean;
+      };
+    }) => {
       const user: UserRecord = {
         id: randomUUID(),
         ...data,
@@ -319,7 +348,9 @@ export class InMemoryPrisma {
   tenant = {
     findFirst: async () => this.tenants[0] ?? null,
     findUnique: async ({ where }: { where: { id?: string; slug?: string } }) =>
-      this.tenants.find(tenant => (where.id ? tenant.id === where.id : tenant.slug === where.slug)) ?? null,
+      this.tenants.find(tenant =>
+        where.id ? tenant.id === where.id : tenant.slug === where.slug
+      ) ?? null,
     create: async ({ data }: { data: { name: string; slug: string } }) => {
       const tenant: TenantRecord = {
         id: randomUUID(),
@@ -334,22 +365,39 @@ export class InMemoryPrisma {
   };
 
   tenantMembership = {
-    findUnique: async ({ where }: { where: { userId_tenantId: { userId: string; tenantId: string } } }) =>
+    findUnique: async ({
+      where,
+    }: {
+      where: { userId_tenantId: { userId: string; tenantId: string } };
+    }) =>
       this.tenantMemberships.find(
-        membership => membership.userId === where.userId_tenantId.userId && membership.tenantId === where.userId_tenantId.tenantId
+        membership =>
+          membership.userId === where.userId_tenantId.userId &&
+          membership.tenantId === where.userId_tenantId.tenantId
       ) ?? null,
-    findMany: async ({ where }: { where: { userId?: string; tenantId?: string; isActive?: boolean }; include?: unknown; orderBy?: unknown }) =>
+    findMany: async ({
+      where,
+    }: {
+      where: { userId?: string; tenantId?: string; isActive?: boolean };
+      include?: unknown;
+      orderBy?: unknown;
+    }) =>
       this.tenantMemberships
-        .filter(membership =>
-          (!where.userId || membership.userId === where.userId) &&
-          (!where.tenantId || membership.tenantId === where.tenantId) &&
-          (where.isActive === undefined || membership.isActive === where.isActive)
+        .filter(
+          membership =>
+            (!where.userId || membership.userId === where.userId) &&
+            (!where.tenantId || membership.tenantId === where.tenantId) &&
+            (where.isActive === undefined || membership.isActive === where.isActive)
         )
         .map(membership => ({
           ...membership,
           tenant: this.tenants.find(tenant => tenant.id === membership.tenantId) ?? null,
         })),
-    create: async ({ data }: { data: Omit<TenantMembershipRecord, 'id' | 'createdAt' | 'updatedAt'> }) => {
+    create: async ({
+      data,
+    }: {
+      data: Omit<TenantMembershipRecord, 'id' | 'createdAt' | 'updatedAt'>;
+    }) => {
       const existing = this.tenantMemberships.find(
         membership => membership.userId === data.userId && membership.tenantId === data.tenantId
       );
@@ -371,10 +419,16 @@ export class InMemoryPrisma {
       data: Partial<TenantMembershipRecord>;
     }) => {
       const index = this.tenantMemberships.findIndex(
-        membership => membership.userId === where.userId_tenantId.userId && membership.tenantId === where.userId_tenantId.tenantId
+        membership =>
+          membership.userId === where.userId_tenantId.userId &&
+          membership.tenantId === where.userId_tenantId.tenantId
       );
       if (index === -1) throw new Error('Tenant membership not found');
-      this.tenantMemberships[index] = { ...this.tenantMemberships[index], ...data, updatedAt: new Date() };
+      this.tenantMemberships[index] = {
+        ...this.tenantMemberships[index],
+        ...data,
+        updatedAt: new Date(),
+      };
       return this.tenantMemberships[index];
     },
     delete: async ({
@@ -383,7 +437,9 @@ export class InMemoryPrisma {
       where: { userId_tenantId: { userId: string; tenantId: string } };
     }) => {
       const index = this.tenantMemberships.findIndex(
-        membership => membership.userId === where.userId_tenantId.userId && membership.tenantId === where.userId_tenantId.tenantId
+        membership =>
+          membership.userId === where.userId_tenantId.userId &&
+          membership.tenantId === where.userId_tenantId.tenantId
       );
       if (index === -1) throw new Error('Tenant membership not found');
       const [membership] = this.tenantMemberships.splice(index, 1);
@@ -392,7 +448,13 @@ export class InMemoryPrisma {
   };
 
   vehicle = {
-    create: async ({ data }: { data: Omit<VehicleRecord, 'id' | 'createdAt' | 'updatedAt' | 'viewCount'> & { viewCount?: number } }) => {
+    create: async ({
+      data,
+    }: {
+      data: Omit<VehicleRecord, 'id' | 'createdAt' | 'updatedAt' | 'viewCount'> & {
+        viewCount?: number;
+      };
+    }) => {
       const vehicle: VehicleRecord = {
         id: randomUUID(),
         ...data,
@@ -400,6 +462,7 @@ export class InMemoryPrisma {
         createdAt: new Date(),
         updatedAt: new Date(),
       };
+
       this.vehicles.push(vehicle);
       return vehicle;
     },
@@ -418,7 +481,12 @@ export class InMemoryPrisma {
       if (!vehicle) return null;
       if (!select) {
         return include?.media
-          ? { ...vehicle, media: this.media.filter(media => media.vehicleId === vehicle.id && media.tenantId === vehicle.tenantId) }
+          ? {
+              ...vehicle,
+              media: this.media.filter(
+                media => media.vehicleId === vehicle.id && media.tenantId === vehicle.tenantId
+              ),
+            }
           : vehicle;
       }
 
@@ -469,11 +537,16 @@ export class InMemoryPrisma {
         const comparison = left[field] < right[field] ? -1 : left[field] > right[field] ? 1 : 0;
         return direction === 'asc' ? comparison : -comparison;
       });
-      return vehicles
-        .slice(skip ?? 0, (skip ?? 0) + (take ?? vehicles.length))
-        .map(vehicle => include?.media
-          ? { ...vehicle, media: this.media.filter(media => media.vehicleId === vehicle.id && media.tenantId === vehicle.tenantId) }
-          : vehicle);
+      return vehicles.slice(skip ?? 0, (skip ?? 0) + (take ?? vehicles.length)).map(vehicle =>
+        include?.media
+          ? {
+              ...vehicle,
+              media: this.media.filter(
+                media => media.vehicleId === vehicle.id && media.tenantId === vehicle.tenantId
+              ),
+            }
+          : vehicle
+      );
     },
     count: async ({ where }: { where: VehicleWhere }) =>
       this.vehicles.filter(vehicle => matchesVehicle(vehicle, where)).length,
@@ -482,16 +555,19 @@ export class InMemoryPrisma {
       data,
     }: {
       where: { id_tenantId: { id: string; tenantId: string } };
-      data: Omit<Partial<VehicleRecord>, 'viewCount'> & { viewCount?: number | { increment: number } };
+      data: Omit<Partial<VehicleRecord>, 'viewCount'> & {
+        viewCount?: number | { increment: number };
+      };
     }) => {
       const index = this.vehicles.findIndex(
         vehicle =>
           vehicle.id === where.id_tenantId.id && vehicle.tenantId === where.id_tenantId.tenantId
       );
       if (index === -1) throw new Error('Vehicle not found');
-      const viewCount = typeof data.viewCount === 'object' && data.viewCount !== null
-        ? this.vehicles[index].viewCount + data.viewCount.increment
-        : data.viewCount ?? this.vehicles[index].viewCount;
+      const viewCount =
+        typeof data.viewCount === 'object' && data.viewCount !== null
+          ? this.vehicles[index].viewCount + data.viewCount.increment
+          : (data.viewCount ?? this.vehicles[index].viewCount);
       this.vehicles[index] = { ...this.vehicles[index], ...data, viewCount, updatedAt: new Date() };
       return this.vehicles[index];
     },
@@ -506,8 +582,25 @@ export class InMemoryPrisma {
     },
   };
 
+  property = {
+    findFirst: async ({
+      where,
+    }: {
+      where: { id?: string; tenantId?: string; publicSlug?: string };
+    }) =>
+      this.properties.find(
+        property =>
+          (!where.id || property.id === where.id) &&
+          (!where.tenantId || property.tenantId === where.tenantId)
+      ) ?? null,
+  };
+
   vehicleSale = {
-    create: async ({ data }: { data: Omit<VehicleSaleRecord, 'id' | 'createdAt' | 'soldAt'> & { soldAt?: Date } }) => {
+    create: async ({
+      data,
+    }: {
+      data: Omit<VehicleSaleRecord, 'id' | 'createdAt' | 'soldAt'> & { soldAt?: Date };
+    }) => {
       const sale: VehicleSaleRecord = {
         id: randomUUID(),
         soldAt: data.soldAt ?? new Date(),
@@ -519,25 +612,36 @@ export class InMemoryPrisma {
     },
     findUnique: async ({ where }: { where: { vehicleId: string } }) =>
       this.sales.find(sale => sale.vehicleId === where.vehicleId) ?? null,
-    findMany: async ({ where, select }: {
+    findMany: async ({
+      where,
+      select,
+    }: {
       where: { tenantId: string; soldAt?: { gte?: Date; lt?: Date } };
       select?: Record<string, boolean>;
-    }) => this.sales
-      .filter(sale => sale.tenantId === where.tenantId
-        && (!where.soldAt?.gte || sale.soldAt >= where.soldAt.gte)
-        && (!where.soldAt?.lt || sale.soldAt < where.soldAt.lt))
-      .map(sale => pick(sale, select)),
+    }) =>
+      this.sales
+        .filter(
+          sale =>
+            sale.tenantId === where.tenantId &&
+            (!where.soldAt?.gte || sale.soldAt >= where.soldAt.gte) &&
+            (!where.soldAt?.lt || sale.soldAt < where.soldAt.lt)
+        )
+        .map(sale => pick(sale, select)),
   };
 
   lead = {
-    create: async ({ data, include }: {
+    create: async ({
+      data,
+      include,
+    }: {
       data: Partial<LeadRecord> & Pick<LeadRecord, 'tenantId' | 'name' | 'status'>;
-      include?: { vehicle?: { select?: Record<string, boolean> } };
+      include?: LeadInclude;
     }) => {
       const now = new Date();
       const lead = {
         id: randomUUID(),
         vehicleId: null,
+        propertyId: null,
         phone: null,
         email: null,
         message: null,
@@ -555,18 +659,36 @@ export class InMemoryPrisma {
       this.leads.push(lead);
       return this.withLeadRelations(lead, include);
     },
-    count: async ({ where }: { where: { tenantId: string; needsAction?: boolean; status?: { notIn?: string[] } } }) =>
-      this.leads.filter(lead => lead.tenantId === where.tenantId
-        && (where.needsAction === undefined || lead.needsAction === where.needsAction)
-        && (!where.status?.notIn || !where.status.notIn.includes(lead.status))).length,
-    findFirst: async ({ where, include }: {
+    count: async ({
+      where,
+    }: {
+      where: { tenantId: string; needsAction?: boolean; status?: { notIn?: string[] } };
+    }) =>
+      this.leads.filter(
+        lead =>
+          lead.tenantId === where.tenantId &&
+          (where.needsAction === undefined || lead.needsAction === where.needsAction) &&
+          (!where.status?.notIn || !where.status.notIn.includes(lead.status))
+      ).length,
+    findFirst: async ({
+      where,
+      include,
+    }: {
       where: { id: string; tenantId: string };
       include?: LeadInclude;
     }) => {
-      const lead = this.leads.find(item => item.id === where.id && item.tenantId === where.tenantId);
+      const lead = this.leads.find(
+        item => item.id === where.id && item.tenantId === where.tenantId
+      );
       return lead ? this.withLeadRelations(lead, include) : null;
     },
-    findMany: async ({ where, orderBy, take, include, select }: {
+    findMany: async ({
+      where,
+      orderBy,
+      take,
+      include,
+      select,
+    }: {
       where: LeadWhere;
       orderBy?: Array<Partial<Record<'needsAction' | 'createdAt' | 'position', 'asc' | 'desc'>>>;
       take?: number;
@@ -577,21 +699,29 @@ export class InMemoryPrisma {
         !!value && value.toLowerCase().includes(filter.contains.toLowerCase());
       const sorters = orderBy ?? [];
       const leads = this.leads
-        .filter(lead => lead.tenantId === where.tenantId
-          && (where.source === undefined || lead.source === where.source)
-          && (where.vehicleId === undefined || lead.vehicleId === where.vehicleId)
-          && (where.id?.not === undefined || lead.id !== where.id.not)
-          && (!where.status
-            || (typeof where.status === 'string'
-              ? lead.status === where.status
-              : !where.status.notIn || !where.status.notIn.includes(lead.status)))
-          && (!where.OR || where.OR.some(condition =>
-            (condition.name && matches(lead.name, condition.name))
-            || (condition.email && matches(lead.email, condition.email))
-            || (condition.phone && matches(lead.phone, condition.phone)))))
+        .filter(
+          lead =>
+            lead.tenantId === where.tenantId &&
+            (where.source === undefined || lead.source === where.source) &&
+            (where.vehicleId === undefined || lead.vehicleId === where.vehicleId) &&
+            (where.propertyId === undefined || lead.propertyId === where.propertyId) &&
+            (where.id?.not === undefined || lead.id !== where.id.not) &&
+            (!where.status ||
+              (typeof where.status === 'string'
+                ? lead.status === where.status
+                : !where.status.notIn || !where.status.notIn.includes(lead.status))) &&
+            (!where.OR ||
+              where.OR.some(
+                condition =>
+                  (condition.name && matches(lead.name, condition.name)) ||
+                  (condition.email && matches(lead.email, condition.email)) ||
+                  (condition.phone && matches(lead.phone, condition.phone))
+              ))
+        )
         .sort((left, right) => {
           for (const sorter of sorters) {
-            const direction = (value: number) => (Object.values(sorter)[0] === 'desc' ? -value : value);
+            const direction = (value: number) =>
+              Object.values(sorter)[0] === 'desc' ? -value : value;
             if ('needsAction' in sorter && left.needsAction !== right.needsAction) {
               return direction(Number(left.needsAction) - Number(right.needsAction));
             }
@@ -605,7 +735,9 @@ export class InMemoryPrisma {
           return 0;
         })
         .slice(0, take ?? this.leads.length);
-      return leads.map(lead => (select ? pick(lead, select) : this.withLeadRelations(lead, include)));
+      return leads.map(lead =>
+        select ? pick(lead, select) : this.withLeadRelations(lead, include)
+      );
     },
     update: async ({ where, data }: { where: { id: string }; data: Partial<LeadRecord> }) => {
       const index = this.leads.findIndex(lead => lead.id === where.id);
@@ -613,10 +745,29 @@ export class InMemoryPrisma {
       this.leads[index] = { ...this.leads[index], ...data, updatedAt: new Date() };
       return this.leads[index];
     },
+    updateMany: async ({
+      where,
+      data,
+    }: {
+      where: { tenantId: string; propertyId?: string };
+      data: Partial<LeadRecord>;
+    }) => {
+      const matches = this.leads.filter(
+        lead =>
+          lead.tenantId === where.tenantId &&
+          (where.propertyId === undefined || lead.propertyId === where.propertyId)
+      );
+      matches.forEach(lead => Object.assign(lead, data, { updatedAt: new Date() }));
+      return { count: matches.length };
+    },
   };
 
   leadActivity = {
-    create: async ({ data }: { data: Partial<LeadActivityRecord> & Pick<LeadActivityRecord, 'leadId' | 'tenantId' | 'type'> }) => {
+    create: async ({
+      data,
+    }: {
+      data: Partial<LeadActivityRecord> & Pick<LeadActivityRecord, 'leadId' | 'tenantId' | 'type'>;
+    }) => {
       const activity = {
         id: randomUUID(),
         userId: null,
@@ -640,6 +791,16 @@ export class InMemoryPrisma {
       result.vehicle = vehicle ? pick(vehicle, include.vehicle.select) : null;
     } else if (include) {
       result.vehicle = null;
+    }
+    if (include?.property) {
+      const property = lead.propertyId
+        ? this.properties.find(
+            item => item.id === lead.propertyId && item.tenantId === lead.tenantId
+          )
+        : undefined;
+      result.property = property ? pick(property, include.property.select) : null;
+    } else if (include) {
+      result.property = null;
     }
     if (include?.activities) {
       result.activities = this.leadActivities
@@ -696,11 +857,23 @@ export class InMemoryPrisma {
   };
 
   campaign = {
-    count: async ({ where }: { where: { tenantId: string; status?: string; startAt?: { lte?: Date }; endAt?: { gte?: Date } }) =>
-      this.campaigns.filter(campaign => campaign.tenantId === where.tenantId
-        && (!where.status || campaign.status === where.status)
-        && (!where.startAt?.lte || campaign.startAt <= where.startAt.lte)
-        && (!where.endAt?.gte || campaign.endAt >= where.endAt.gte)).length,
+    count: async ({
+      where,
+    }: {
+      where: {
+        tenantId: string;
+        status?: string;
+        startAt?: { lte?: Date };
+        endAt?: { gte?: Date };
+      };
+    }) =>
+      this.campaigns.filter(
+        campaign =>
+          campaign.tenantId === where.tenantId &&
+          (!where.status || campaign.status === where.status) &&
+          (!where.startAt?.lte || campaign.startAt <= where.startAt.lte) &&
+          (!where.endAt?.gte || campaign.endAt >= where.endAt.gte)
+      ).length,
     findMany: async ({ where }: { where: { tenantId: string } }) =>
       this.campaigns
         .filter(campaign => campaign.tenantId === where.tenantId)

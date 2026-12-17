@@ -11,12 +11,16 @@ describe('Leads pipeline (e2e)', () => {
   let ownerToken: string;
   let sellerToken: string;
   let otherToken: string;
+  let ownerPropertyId: string;
+  let otherPropertyId: string;
   let prisma: InMemoryPrisma;
 
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   async function login(email: string) {
-    const response = await request(app.getHttpServer()).post('/auth/login').send({ email, password: 'password123' });
+    const response = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email, password: 'password123' });
     return response.body.access_token as string;
   }
 
@@ -33,7 +37,11 @@ describe('Leads pipeline (e2e)', () => {
     request(app.getHttpServer()).patch(`/leads/${id}/move`).set(auth(token)).send(body);
 
   const board = async (token = ownerToken, query: Record<string, string> = {}) => {
-    const response = await request(app.getHttpServer()).get('/leads/board').query(query).set(auth(token)).expect(200);
+    const response = await request(app.getHttpServer())
+      .get('/leads/board')
+      .query(query)
+      .set(auth(token))
+      .expect(200);
     return response.body.columns as Array<{
       status: string;
       count: number;
@@ -49,23 +57,62 @@ describe('Leads pipeline (e2e)', () => {
       .useValue(prisma)
       .compile();
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true })
+    );
     await app.init();
 
     await request(app.getHttpServer())
       .post('/auth/register')
       .send({ email: 'leads-owner@example.com', password: 'password123', name: 'Leads Owner' });
     ownerToken = await login('leads-owner@example.com');
+    const ownerTenantId = prisma.users.find(
+      user => user.email === 'leads-owner@example.com'
+    )!.tenantId;
+    ownerPropertyId = '00000000-0000-4000-8000-000000000001';
+    prisma.properties.push({
+      id: ownerPropertyId,
+      tenantId: ownerTenantId,
+      title: 'Apartamento Centro',
+      propertyType: 'APARTMENT',
+      transactionType: 'SALE',
+      status: 'AVAILABLE',
+      price: 25000000,
+      neighborhood: 'Centro',
+      city: 'Porto Alegre',
+      state: 'RS',
+    });
 
     await request(app.getHttpServer())
       .post('/auth/register')
       .send({ email: 'leads-other@example.com', password: 'password123', name: 'Other Owner' });
     otherToken = await login('leads-other@example.com');
+    const otherTenantId = prisma.users.find(
+      user => user.email === 'leads-other@example.com'
+    )!.tenantId;
+    otherPropertyId = '00000000-0000-4000-8000-000000000002';
+    prisma.properties.push({
+      id: otherPropertyId,
+      tenantId: otherTenantId,
+      title: 'Casa Privada',
+      propertyType: 'HOUSE',
+      transactionType: 'SALE',
+      status: 'AVAILABLE',
+      price: 50000000,
+      neighborhood: null,
+      city: 'Porto Alegre',
+      state: 'RS',
+    });
 
     await request(app.getHttpServer())
       .post('/users')
       .set(auth(ownerToken))
-      .send({ email: 'leads-seller@example.com', password: 'password123', name: 'Seller', role: 'SELLER' })
+      .send({
+        email: 'leads-seller@example.com',
+        password: 'password123',
+        name: 'Seller',
+        role: 'SELLER',
+      })
       .expect(201);
     sellerToken = await login('leads-seller@example.com');
   });
@@ -107,7 +154,10 @@ describe('Leads pipeline (e2e)', () => {
     column = (await board()).find(item => item.status === 'FIRST_CONTACT')!;
     expect(column.leads.map(lead => lead.id)).toEqual([a, b]);
 
-    const detail = await request(app.getHttpServer()).get(`/leads/${a}`).set(auth(ownerToken)).expect(200);
+    const detail = await request(app.getHttpServer())
+      .get(`/leads/${a}`)
+      .set(auth(ownerToken))
+      .expect(200);
     expect(detail.body.activities).toHaveLength(1);
     expect(detail.body.activities[0]).toMatchObject({
       type: 'STATUS_CHANGE',
@@ -120,7 +170,10 @@ describe('Leads pipeline (e2e)', () => {
     const id = await createLead('Visita');
     await move(id, { status: 'VISIT_SCHEDULED' }).expect(400);
 
-    await move(id, { status: 'VISIT_SCHEDULED', visitAt: new Date(Date.now() + 86400000).toISOString() }).expect(200);
+    await move(id, {
+      status: 'VISIT_SCHEDULED',
+      visitAt: new Date(Date.now() + 86400000).toISOString(),
+    }).expect(200);
     let column = (await board()).find(item => item.status === 'VISIT_SCHEDULED')!;
     expect(column.leads.find(lead => lead.id === id)!.needsAction).toBe(false);
 
@@ -132,8 +185,14 @@ describe('Leads pipeline (e2e)', () => {
   it('requires lostReason to mark a lead as lost and stores it', async () => {
     const id = await createLead('Perdido');
     await move(id, { status: 'LOST' }).expect(400);
-    const response = await move(id, { status: 'LOST', lostReason: 'Comprou em outra loja' }).expect(200);
-    expect(response.body).toMatchObject({ status: 'LOST', lostReason: 'Comprou em outra loja', needsAction: false });
+    const response = await move(id, { status: 'LOST', lostReason: 'Comprou em outra loja' }).expect(
+      200
+    );
+    expect(response.body).toMatchObject({
+      status: 'LOST',
+      lostReason: 'Comprou em outra loja',
+      needsAction: false,
+    });
   });
 
   it('sums proposal amounts per column', async () => {
@@ -158,8 +217,14 @@ describe('Leads pipeline (e2e)', () => {
       .set(auth(ownerToken))
       .send({ content: 'Cliente pediu retorno amanhã' })
       .expect(201);
-    const detail = await request(app.getHttpServer()).get(`/leads/${id}`).set(auth(ownerToken)).expect(200);
-    expect(detail.body.activities[0]).toMatchObject({ type: 'NOTE', content: 'Cliente pediu retorno amanhã' });
+    const detail = await request(app.getHttpServer())
+      .get(`/leads/${id}`)
+      .set(auth(ownerToken))
+      .expect(200);
+    expect(detail.body.activities[0]).toMatchObject({
+      type: 'NOTE',
+      content: 'Cliente pediu retorno amanhã',
+    });
   });
 
   it('filters the board by search text', async () => {
@@ -167,6 +232,31 @@ describe('Leads pipeline (e2e)', () => {
     const columns = await board(ownerToken, { search: 'maria busca' });
     const names = columns.flatMap(column => column.leads.map(lead => lead.name));
     expect(names).toEqual(['Maria Busca']);
+  });
+
+  it('associates leads with properties and filters the board by property', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/leads')
+      .set(auth(ownerToken))
+      .send({ name: 'Interessado no Centro', propertyId: ownerPropertyId })
+      .expect(201);
+    expect(response.body).toMatchObject({
+      propertyId: ownerPropertyId,
+      property: { title: 'Apartamento Centro', city: 'Porto Alegre' },
+    });
+
+    const columns = await board(ownerToken, { propertyId: ownerPropertyId });
+    expect(columns.flatMap(column => column.leads.map(lead => lead.name))).toEqual([
+      'Interessado no Centro',
+    ]);
+  });
+
+  it('rejects linking a lead to another tenant property', async () => {
+    await request(app.getHttpServer())
+      .post('/leads')
+      .set(auth(ownerToken))
+      .send({ name: 'Vínculo indevido', propertyId: otherPropertyId })
+      .expect(404);
   });
 
   it('isolates leads by tenant', async () => {
@@ -178,7 +268,9 @@ describe('Leads pipeline (e2e)', () => {
       .set(auth(otherToken))
       .send({ content: 'x' })
       .expect(404);
-    const otherNames = (await board(otherToken)).flatMap(column => column.leads.map(lead => lead.name));
+    const otherNames = (await board(otherToken)).flatMap(column =>
+      column.leads.map(lead => lead.name)
+    );
     expect(otherNames).not.toContain('Privado');
   });
 

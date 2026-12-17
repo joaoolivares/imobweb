@@ -113,9 +113,15 @@ export class PropertiesService {
 
   async remove(tenantId: string, id: string): Promise<PropertyResponseDto> {
     await this.ensureExists(tenantId, id);
-    const property = await this.prisma.property.delete({
-      where: { id_tenantId: { id, tenantId } },
-    });
+    const [, property] = await this.prisma.$transaction([
+      this.prisma.lead.updateMany({
+        where: { tenantId, propertyId: id },
+        data: { propertyId: null },
+      }),
+      this.prisma.property.delete({
+        where: { id_tenantId: { id, tenantId } },
+      }),
+    ]);
     return this.toResponse(property);
   }
 

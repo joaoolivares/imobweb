@@ -60,6 +60,7 @@ model Property {
   updatedAt       DateTime                @updatedAt
 
   media PropertyMedia[]
+  leads Lead[]
 
   @@unique([id, tenantId])
   @@index([tenantId, status])
@@ -251,6 +252,7 @@ model Lead {
   id              String             @id @default(uuid())
   tenantId        String
   vehicleId       String?
+  propertyId      String?
   name            String
   phone           String?
   email           String?
@@ -267,6 +269,7 @@ model Lead {
   updatedAt       DateTime           @updatedAt
   tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   vehicle         Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  property        Property?           @relation(fields: [propertyId, tenantId], references: [id, tenantId], onDelete: NoAction)
   activities      LeadActivity[]
   conversations   ChatConversation[]
 
@@ -274,6 +277,7 @@ model Lead {
   @@index([tenantId, status, createdAt])
   @@index([tenantId, needsAction, createdAt])
   @@index([tenantId, status, position])
+  @@index([tenantId, propertyId])
 }
 
 model LeadActivity {

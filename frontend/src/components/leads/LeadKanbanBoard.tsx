@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { DragEvent } from 'react';
-import { CalendarDays, CarFront, Clock3 } from 'lucide-react';
+import { Building2, CalendarDays, CarFront, Clock3 } from 'lucide-react';
 import { LEAD_STAGES, formatCurrency, formatDateTime } from '@/lib/leads';
 import type { Lead, LeadStatus } from '@/lib/leads';
 
@@ -90,7 +90,12 @@ export default function LeadKanbanBoard({ leads, busyLeadId, onMove, onOpen }: L
                         <span className="truncate text-xs font-bold text-[#191c1e]">{lead.name}</span>
                         {lead.needsAction && <span title="Precisa de ação" className="mt-0.5 shrink-0 text-rose-600"><Clock3 className="size-3.5" /></span>}
                       </span>
-                      {lead.vehicle && (
+                      {lead.property && (
+                        <span className="mt-1 flex items-center gap-1 text-[10px] text-[#667085]">
+                          <Building2 className="size-3" /> {lead.property.title}
+                        </span>
+                      )}
+                      {!lead.property && lead.vehicle && (
                         <span className="mt-1 flex items-center gap-1 text-[10px] text-[#667085]">
                           <CarFront className="size-3" /> {lead.vehicle.brand} {lead.vehicle.model} {lead.vehicle.year}
                         </span>

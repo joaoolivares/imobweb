@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { formatCurrencyInput, parseCurrencyInput } from '@/lib/utils';
 import {
   ArrowRight,
-  BadgePercent,
   Building2,
   CarFront,
   CircleDollarSign,
@@ -80,6 +79,7 @@ interface DashboardLead {
   status: LeadStatus;
   needsAction: boolean;
   createdAt: string;
+  property: { title: string } | null;
   vehicle: { brand: string; model: string; year: number } | null;
 }
 
@@ -660,14 +660,14 @@ export function DashboardOverview() {
             {leadFormOpen && <form onSubmit={handleCreateLead} className="mb-4 space-y-2 rounded-lg border border-[#e0e3e5] bg-[#f7f9fb] p-3">
               <input aria-label="Nome do lead" required minLength={2} value={leadForm.name} onChange={event => setLeadForm(current => ({ ...current, name: event.target.value }))} placeholder="Nome do cliente" className="h-9 w-full rounded-md border border-[#e0e3e5] bg-white px-3 text-xs outline-none focus:border-[#b70011]" />
               <div className="grid grid-cols-2 gap-2"><input aria-label="Telefone do lead" value={leadForm.phone} onChange={event => setLeadForm(current => ({ ...current, phone: maskPhone(event.target.value) }))} inputMode="tel" maxLength={14} placeholder="(11)99999-9999" className="h-9 min-w-0 rounded-md border border-[#e0e3e5] bg-white px-3 text-xs outline-none focus:border-[#b70011]" /><input aria-label="Email do lead" type="email" value={leadForm.email} onChange={event => setLeadForm(current => ({ ...current, email: maskEmail(event.target.value) }))} maxLength={254} autoComplete="email" placeholder="E-mail" className="h-9 min-w-0 rounded-md border border-[#e0e3e5] bg-white px-3 text-xs outline-none focus:border-[#b70011]" /></div>
-              <textarea aria-label="Interesse do lead" value={leadForm.message} onChange={event => setLeadForm(current => ({ ...current, message: event.target.value }))} placeholder="Veículo ou proposta de interesse" rows={2} className="w-full resize-y rounded-md border border-[#e0e3e5] bg-white px-3 py-2 text-xs outline-none focus:border-[#b70011]" />
+              <textarea aria-label="Interesse do lead" value={leadForm.message} onChange={event => setLeadForm(current => ({ ...current, message: event.target.value }))} placeholder="Imóvel ou proposta de interesse" rows={2} className="w-full resize-y rounded-md border border-[#e0e3e5] bg-white px-3 py-2 text-xs outline-none focus:border-[#b70011]" />
               <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setLeadFormOpen(false)} className="h-8 px-2 text-xs">Cancelar</Button><Button type="submit" disabled={savingLead} className="h-8 gap-1 bg-[#b70011] px-3 text-xs text-white hover:bg-[#93000b]">{savingLead ? 'Salvando...' : 'Salvar lead'}</Button></div>
             </form>}
 
             {recentLeads.length ? <div className="space-y-2.5">{recentLeads.map(lead => (
               <article key={lead.id} className="rounded-lg bg-[#f4f6f8] p-3 transition hover:bg-[#eef1f4]">
                 <div className="flex items-start justify-between gap-2"><span className="text-xs font-semibold text-[#191c1e]">{lead.name}</span><span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${lead.needsAction ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800'}`}>{lead.needsAction ? 'Ação rápida' : lead.status === 'PROPOSAL_SENT' ? 'Proposta' : 'Em contato'}</span></div>
-                <p className="mt-1 text-[11px] text-[#59637b]">{lead.vehicle ? `${lead.vehicle.brand} ${lead.vehicle.model} ${lead.vehicle.year}` : lead.message || 'Interesse não informado'}</p>
+                <p className="mt-1 text-[11px] text-[#59637b]">{lead.property?.title ?? (lead.vehicle ? `${lead.vehicle.brand} ${lead.vehicle.model} ${lead.vehicle.year}` : lead.message || 'Interesse não informado')}</p>
                 <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#e2e6ea] pt-2 text-[10px] text-[#667085]"><span>{lead.phone || lead.email || 'Sem contato cadastrado'}</span><span className="shrink-0">{new Date(lead.createdAt).toLocaleDateString('pt-BR')}</span></div>
                 {lead.needsAction && <button type="button" onClick={() => void handleLeadContacted(lead)} className="mt-2 text-[10px] font-semibold text-[#b70011] hover:underline">Marcar contato realizado</button>}
               </article>

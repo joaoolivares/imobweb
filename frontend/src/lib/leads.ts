@@ -14,6 +14,17 @@ export interface LeadVehicle {
   price: number;
 }
 
+export interface LeadProperty {
+  title: string;
+  propertyType: string;
+  transactionType: string;
+  status: string;
+  price: number;
+  neighborhood: string | null;
+  city: string | null;
+  state: string | null;
+}
+
 export interface LeadActivity {
   id: string;
   type: 'STATUS_CHANGE' | 'NOTE';
@@ -34,7 +45,9 @@ export interface Lead {
   createdAt: string;
   source?: string;
   vehicleId?: string | null;
-  vehicle: LeadVehicle | null;
+  vehicle?: LeadVehicle | null;
+  propertyId?: string | null;
+  property?: LeadProperty | null;
   visitAt?: string | null;
   proposalAmount?: number | null;
   lostReason?: string | null;

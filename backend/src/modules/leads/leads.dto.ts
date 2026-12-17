@@ -34,6 +34,10 @@ export class CreateLeadDto {
   @IsUUID(4)
   @IsOptional()
   vehicleId?: string;
+
+  @IsUUID(4)
+  @IsOptional()
+  propertyId?: string;
 }
 
 export class UpdateLeadDto {
@@ -57,6 +61,10 @@ export class UpdateLeadDto {
   @IsUUID(4)
   @IsOptional()
   vehicleId?: string;
+
+  @IsUUID(4)
+  @IsOptional()
+  propertyId?: string | null;
 
   @IsBoolean()
   @IsOptional()

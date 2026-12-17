@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser } from '../../common/authenticated-user';
 import { CurrentUser } from '../../common/current-user.decorator';
@@ -22,9 +32,10 @@ export class LeadsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('search') search?: string,
     @Query('source') source?: string,
-    @Query('vehicleId') vehicleId?: string
+    @Query('vehicleId') vehicleId?: string,
+    @Query('propertyId') propertyId?: string
   ) {
-    return this.leadsService.getBoard(user.tenantId, { search, source, vehicleId });
+    return this.leadsService.getBoard(user.tenantId, { search, source, vehicleId, propertyId });
   }
 
   @Get(':id')

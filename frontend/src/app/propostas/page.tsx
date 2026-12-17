@@ -24,7 +24,7 @@ import {
   ArrowRight,
   BadgeCheck,
   CalendarDays,
-  CarFront,
+  Building2,
   Check,
   ChevronDown,
   Clock3,
@@ -38,13 +38,15 @@ import {
   UsersRound,
 } from 'lucide-react';
 
-interface VehicleOption {
+interface PropertyOption {
   id: string;
-  brand: string;
-  model: string;
-  year: number;
+  title: string;
+  propertyType: string;
+  transactionType: string;
   price: number;
   status: string;
+  neighborhood: string | null;
+  city: string | null;
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -87,22 +89,22 @@ function reorderLeads(list: Lead[], id: string, status: LeadStatus, index: numbe
 export default function PropostasPage() {
   const { user, fetch: authFetch } = useAuth();
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
+  const [properties, setProperties] = useState<PropertyOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [vehicleError, setVehicleError] = useState<string | null>(null);
+  const [propertyError, setPropertyError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<LeadStatus | ''>('');
   const [sourceFilter, setSourceFilter] = useState('');
-  const [vehicleFilter, setVehicleFilter] = useState('');
+  const [propertyFilter, setPropertyFilter] = useState('');
   const [view, setView] = useState<'kanban' | 'list'>('kanban');
   const [pendingMove, setPendingMove] = useState<{ lead: Lead; status: LeadStatus; index: number } | null>(null);
   const [openLeadId, setOpenLeadId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [form, setForm] = useState({ name: '', phone: '', email: '', vehicleId: '', message: '' });
+  const [form, setForm] = useState({ name: '', phone: '', email: '', propertyId: '', message: '' });
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const pageSize = 8;
 
@@ -112,25 +114,25 @@ export default function PropostasPage() {
 
     const loadData = async () => {
       try {
-        const [leadsResponse, vehiclesResponse] = await Promise.all([
+        const [leadsResponse, propertiesResponse] = await Promise.all([
           authFetch(`${API_URL}/leads/board`),
-          authFetch(`${API_URL}/vehicles?page=1&limit=100`),
+          authFetch(`${API_URL}/properties?page=1&limit=100`),
         ]);
 
         if (!leadsResponse.ok) throw new Error('Não foi possível carregar os leads.');
         const leadData = flattenBoard(await leadsResponse.json() as LeadBoardResponse);
         if (!cancelled) setLeads(leadData);
 
-        if (vehiclesResponse.ok) {
-          const vehicleData = await vehiclesResponse.json() as { data: VehicleOption[] };
+        if (propertiesResponse.ok) {
+          const propertyData = await propertiesResponse.json() as { data: PropertyOption[] };
           if (!cancelled) {
-            setVehicles(vehicleData.data.filter(vehicle =>
-              ['AVAILABLE', 'PREPARING', 'RESERVED'].includes(vehicle.status)
+            setProperties(propertyData.data.filter(property =>
+              ['AVAILABLE', 'RESERVED'].includes(property.status)
             ));
-            setVehicleError(null);
+            setPropertyError(null);
           }
         } else if (!cancelled) {
-          setVehicleError('O estoque não pôde ser carregado. Ainda é possível cadastrar um lead sem veículo.');
+          setPropertyError('A carteira de imóveis não pôde ser carregada. Ainda é possível cadastrar um lead sem imóvel vinculado.');
         }
       } catch (cause: unknown) {
         if (!cancelled) setError(cause instanceof Error ? cause.message : 'Erro ao carregar propostas e leads.');
@@ -168,18 +170,19 @@ export default function PropostasPage() {
   const filteredLeads = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase('pt-BR');
     return leads.filter(lead => {
+      const propertyName = lead.property?.title ?? '';
       const vehicleName = lead.vehicle ? `${lead.vehicle.brand} ${lead.vehicle.model}` : '';
       const matchesSearch = !normalizedSearch ||
-        `${lead.name} ${lead.email ?? ''} ${lead.phone ?? ''} ${vehicleName} ${lead.id}`
+        `${lead.name} ${lead.email ?? ''} ${lead.phone ?? ''} ${propertyName} ${vehicleName} ${lead.id}`
           .toLocaleLowerCase('pt-BR')
           .includes(normalizedSearch);
       const matchesStatus = !statusFilter || lead.status === statusFilter;
       const matchesSource = !sourceFilter || lead.source === sourceFilter;
-      const matchesVehicle = !vehicleFilter || lead.vehicleId === vehicleFilter;
-      return matchesSearch && matchesStatus && matchesSource && matchesVehicle;
+      const matchesProperty = !propertyFilter || lead.propertyId === propertyFilter;
+      return matchesSearch && matchesStatus && matchesSource && matchesProperty;
     });
-  }, [leads, search, sourceFilter, statusFilter, vehicleFilter]);
-  const hasActiveFilters = Boolean(search.trim() || sourceFilter || vehicleFilter || statusFilter);
+  }, [leads, search, sourceFilter, statusFilter, propertyFilter]);
+  const hasActiveFilters = Boolean(search.trim() || sourceFilter || propertyFilter || statusFilter);
 
   const pageCount = Math.max(1, Math.ceil(filteredLeads.length / pageSize));
   const currentPage = Math.min(page, pageCount);
@@ -214,7 +217,7 @@ export default function PropostasPage() {
           name: form.name.trim(),
           phone: form.phone.trim() || undefined,
           email: form.email.trim().toLowerCase() || undefined,
-          vehicleId: form.vehicleId || undefined,
+          propertyId: form.propertyId || undefined,
           message: form.message.trim() || undefined,
         }),
       });
@@ -224,7 +227,7 @@ export default function PropostasPage() {
         throw new Error(message || 'Não foi possível registrar o lead.');
       }
       setLeads(current => [result as Lead, ...current.filter(lead => lead.id !== result.id)]);
-      setForm({ name: '', phone: '', email: '', vehicleId: '', message: '' });
+      setForm({ name: '', phone: '', email: '', propertyId: '', message: '' });
       setPage(1);
       setFormMessage('Lead registrado e adicionado à fila de atendimento.');
     } catch (cause: unknown) {
@@ -293,13 +296,13 @@ export default function PropostasPage() {
   };
 
   const handleExport = () => {
-    const headers = ['ID', 'Cliente', 'Telefone', 'E-mail', 'Veículo', 'Status', 'Ação pendente', 'Criado em'];
+    const headers = ['ID', 'Cliente', 'Telefone', 'E-mail', 'Imóvel', 'Status', 'Ação pendente', 'Criado em'];
     const rows = filteredLeads.map(lead => [
       lead.id,
       lead.name,
       lead.phone ?? '',
       lead.email ?? '',
-      lead.vehicle ? `${lead.vehicle.brand} ${lead.vehicle.model} ${lead.vehicle.year}` : '',
+      lead.property?.title ?? (lead.vehicle ? `${lead.vehicle.brand} ${lead.vehicle.model} ${lead.vehicle.year}` : ''),
       getStatusLabel(lead.status),
       lead.needsAction ? 'Sim' : 'Não',
       formatDate(lead.createdAt),
@@ -310,7 +313,7 @@ export default function PropostasPage() {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `leads-revendawebcar-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.download = `leads-imobweb-${new Date().toISOString().slice(0, 10)}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
   };
@@ -319,7 +322,7 @@ export default function PropostasPage() {
     setSearch('');
     setStatusFilter('');
     setSourceFilter('');
-    setVehicleFilter('');
+    setPropertyFilter('');
     setPage(1);
   };
 
@@ -372,7 +375,7 @@ export default function PropostasPage() {
               Propostas &amp; Leads
             </h1>
             <p className="mt-1 max-w-2xl text-sm text-[#667085]">
-              Gerencie negociações, contatos e etapas de atendimento da sua revenda.
+              Gerencie interessados, imóveis e etapas de atendimento da sua imobiliária.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -422,7 +425,7 @@ export default function PropostasPage() {
               <span className="grid size-9 place-items-center rounded-lg bg-[#ffdad6] text-[#b70011]"><MessageSquareText className="size-4" /></span>
               <div>
                 <h2 className="[font-family:'Space_Grotesk',sans-serif] text-base font-bold text-[#191c1e]">Cadastrar novo lead</h2>
-                <p className="text-xs text-[#667085]">Registre o contato e vincule o veículo de interesse.</p>
+                <p className="text-xs text-[#667085]">Registre o contato e vincule o imóvel de interesse.</p>
               </div>
             </div>
             <span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-semibold text-[#667085] ring-1 ring-[#e0e3e5]">Entrada → qualificação → proposta</span>
@@ -444,12 +447,12 @@ export default function PropostasPage() {
               <input type="email" value={form.email} onChange={event => setForm(current => ({ ...current, email: maskEmail(event.target.value) }))} maxLength={254} autoComplete="email" placeholder="cliente@email.com" className="h-10 w-full rounded-lg border border-[#e0e3e5] bg-white px-3 text-xs font-normal text-[#191c1e] outline-none transition focus:border-[#dc2626] focus:ring-2 focus:ring-[#dc2626]/10" />
             </label>
             <label className="grid gap-1.5 text-[11px] font-semibold text-[#343a46]">
-              Veículo de interesse
+              Imóvel de interesse
               <span className="relative">
-                <CarFront className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#7a8492]" />
-                <select value={form.vehicleId} onChange={event => setForm(current => ({ ...current, vehicleId: event.target.value }))} className="h-10 w-full appearance-none rounded-lg border border-[#e0e3e5] bg-white pl-9 pr-8 text-xs font-normal text-[#191c1e] outline-none transition focus:border-[#dc2626] focus:ring-2 focus:ring-[#dc2626]/10">
-                  <option value="">Sem veículo vinculado</option>
-                  {vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} {vehicle.year} · {formatCurrency(vehicle.price)}</option>)}
+                <Building2 className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#7a8492]" />
+                <select value={form.propertyId} onChange={event => setForm(current => ({ ...current, propertyId: event.target.value }))} className="h-10 w-full appearance-none rounded-lg border border-[#e0e3e5] bg-white pl-9 pr-8 text-xs font-normal text-[#191c1e] outline-none transition focus:border-[#dc2626] focus:ring-2 focus:ring-[#dc2626]/10">
+                  <option value="">Sem imóvel vinculado</option>
+                  {properties.map(property => <option key={property.id} value={property.id}>{property.title} · {formatCurrency(property.price)}</option>)}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-[#7a8492]" />
               </span>
@@ -462,7 +465,7 @@ export default function PropostasPage() {
               Interesse ou observações
               <textarea rows={2} value={form.message} onChange={event => setForm(current => ({ ...current, message: event.target.value }))} placeholder="Descreva a necessidade ou o próximo passo combinado..." className="w-full resize-y rounded-lg border border-[#e0e3e5] bg-white px-3 py-2 text-xs font-normal text-[#191c1e] outline-none transition focus:border-[#dc2626] focus:ring-2 focus:ring-[#dc2626]/10" />
             </label>
-            {vehicleError && <p className="text-[11px] text-amber-800 md:col-span-2 xl:col-span-5">{vehicleError}</p>}
+            {propertyError && <p className="text-[11px] text-amber-800 md:col-span-2 xl:col-span-5">{propertyError}</p>}
             {formMessage && <p role="status" className="text-[11px] font-semibold text-emerald-700 md:col-span-2 xl:col-span-5">{formMessage}</p>}
           </form>
         </section>
@@ -479,7 +482,7 @@ export default function PropostasPage() {
             <div className="flex flex-wrap items-center gap-2">
               <label className="relative min-w-[220px] flex-1 sm:flex-initial">
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#7a8492]" />
-                <input value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar cliente, contato ou veículo" aria-label="Buscar leads" className="h-9 w-full rounded-lg border border-transparent bg-[#f2f4f6] pl-9 pr-3 text-xs text-[#191c1e] outline-none transition focus:border-[#dc2626]/30 focus:ring-2 focus:ring-[#dc2626]/10" />
+                <input value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar cliente, contato ou imóvel" aria-label="Buscar leads" className="h-9 w-full rounded-lg border border-transparent bg-[#f2f4f6] pl-9 pr-3 text-xs text-[#191c1e] outline-none transition focus:border-[#dc2626]/30 focus:ring-2 focus:ring-[#dc2626]/10" />
               </label>
               <label className={`relative ${view === 'kanban' ? 'hidden' : ''}`}>
                 <select aria-label="Filtrar por etapa" value={statusFilter} onChange={event => { setStatusFilter(event.target.value as LeadStatus | ''); setPage(1); }} className="h-9 appearance-none rounded-lg bg-[#f2f4f6] py-0 pl-3 pr-8 text-xs font-semibold text-[#343a46] outline-none">
@@ -496,9 +499,9 @@ export default function PropostasPage() {
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#667085]" />
               </label>
               <label className="relative">
-                <select aria-label="Filtrar por veículo" value={vehicleFilter} onChange={event => { setVehicleFilter(event.target.value); setPage(1); }} className="h-9 max-w-40 appearance-none rounded-lg bg-[#f2f4f6] py-0 pl-3 pr-8 text-xs font-semibold text-[#343a46] outline-none">
-                  <option value="">Veículo: Todos</option>
-                  {vehicles.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.brand} {vehicle.model} {vehicle.year}</option>)}
+                <select aria-label="Filtrar por imóvel" value={propertyFilter} onChange={event => { setPropertyFilter(event.target.value); setPage(1); }} className="h-9 max-w-48 appearance-none rounded-lg bg-[#f2f4f6] py-0 pl-3 pr-8 text-xs font-semibold text-[#343a46] outline-none">
+                  <option value="">Imóvel: Todos</option>
+                  {properties.map(property => <option key={property.id} value={property.id}>{property.title}</option>)}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#667085]" />
               </label>
@@ -530,7 +533,7 @@ export default function PropostasPage() {
                     <tr className="border-b border-[#e0e3e5] bg-[#f7f9fb] text-[10px] font-bold uppercase tracking-wider text-[#667085]">
                       <th className="px-4 py-3 font-semibold">Lead</th>
                       <th className="px-4 py-3 font-semibold">Cliente / contato</th>
-                      <th className="px-4 py-3 font-semibold">Veículo de interesse</th>
+                      <th className="px-4 py-3 font-semibold">Imóvel de interesse</th>
                       <th className="px-4 py-3 font-semibold">Etapa</th>
                       <th className="px-4 py-3 font-semibold">Próxima ação</th>
                       <th className="px-4 py-3 font-semibold">Entrada</th>
@@ -549,12 +552,18 @@ export default function PropostasPage() {
                           {lead.phone && lead.email && <p className="mt-0.5 truncate text-[10px] text-[#98a2b3]">{lead.email}</p>}
                         </td>
                         <td className="px-4 py-4">
-                          {lead.vehicle ? (
+                          {lead.property ? (
+                            <>
+                              <p className="text-xs font-semibold text-[#343a46]">{lead.property.title}</p>
+                              <p className="mt-1 text-[10px] text-[#667085]">Preço do imóvel: <span className="font-semibold text-[#191c1e]">{formatCurrency(lead.property.price)}</span></p>
+                              {(lead.property.neighborhood || lead.property.city) && <p className="mt-1 text-[10px] text-[#667085]">{[lead.property.neighborhood, lead.property.city].filter(Boolean).join(', ')}</p>}
+                            </>
+                          ) : lead.vehicle ? (
                             <>
                               <p className="text-xs font-semibold text-[#343a46]">{lead.vehicle.brand} {lead.vehicle.model} {lead.vehicle.year}</p>
                               <p className="mt-1 text-[10px] text-[#667085]">Preço do veículo: <span className="font-semibold text-[#191c1e]">{formatCurrency(lead.vehicle.price)}</span></p>
                             </>
-                          ) : <span className="text-[11px] text-[#98a2b3]">Sem veículo vinculado</span>}
+                          ) : <span className="text-[11px] text-[#98a2b3]">Sem imóvel vinculado</span>}
                           {lead.message && <p title={lead.message} className="mt-1 max-w-52 truncate text-[10px] text-[#667085]">{lead.message}</p>}
                         </td>
                         <td className="px-4 py-4">
