@@ -10,6 +10,12 @@ export interface PublicContactEmail {
   senderPhone?: string;
   message: string;
   vehicle?: { brand: string; model: string; year: number; price: number };
+  property?: {
+    title: string;
+    propertyType: string;
+    transactionType: string;
+    price: number;
+  };
 }
 
 export interface DemoRequestEmail {
@@ -51,9 +57,11 @@ export class PublicContactMailerService {
 
     const safeStoreName = contact.storeName.replace(/[\r\n]+/g, ' ').slice(0, 120);
     const safeSenderName = contact.senderName.replace(/[\r\n]+/g, ' ').slice(0, 120);
-    const vehicleDescription = contact.vehicle
-      ? `${contact.vehicle.brand} ${contact.vehicle.model} ${contact.vehicle.year} - R$ ${(contact.vehicle.price / 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`
-      : 'Contato geral da vitrine';
+    const interestDescription = contact.property
+      ? `${contact.property.title.replace(/[\r\n]+/g, ' ').slice(0, 160)} - ${contact.property.transactionType === 'RENT' ? 'Locação' : 'Venda'} - R$ ${(contact.property.price / 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`
+      : contact.vehicle
+        ? `${contact.vehicle.brand} ${contact.vehicle.model} ${contact.vehicle.year} - R$ ${(contact.vehicle.price / 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`
+        : 'Contato geral da vitrine';
 
     try {
       await this.transporter.sendMail({
@@ -67,7 +75,7 @@ export class PublicContactMailerService {
           `Nome: ${safeSenderName}`,
           `E-mail: ${contact.replyTo}`,
           `Telefone: ${contact.senderPhone || 'Não informado'}`,
-          `Interesse: ${vehicleDescription}`,
+          `Interesse: ${interestDescription}`,
           '',
           'Mensagem:',
           contact.message,

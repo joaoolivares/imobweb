@@ -10,19 +10,18 @@ Adaptar as funcionalidades herdadas do Autocarro para a operação de imobiliár
 - Fotos e galeria dos imóveis.
 - CRM de interessados associado a imóveis, com filtro por imóvel e validação de tenant.
 - Preservação dos leads quando um imóvel é excluído; leads antigos associados a veículos continuam compatíveis.
+- Vitrine pública de imóveis com filtros, paginação, detalhes, galeria, prévia e domínio próprio.
+- Formulários públicos criam interessados vinculados ao imóvel e respeitam o isolamento por imobiliária.
 
-## Plano das funcionalidades restantes
+## Etapas do plano
 
-### 1. Vitrine pública de imóveis
+### 1. Vitrine pública de imóveis — concluída
 
-- Substituir a vitrine de estoque de veículos por uma vitrine pública de imóveis.
-- Criar listagem e página pública individual do imóvel, com galeria, preço, localização, características e finalidade (venda ou aluguel).
-- Oferecer busca e filtros úteis para imóveis, como tipo, cidade, bairro, faixa de preço, quartos e finalidade.
-- Adaptar páginas de pré-visualização e manter domínios próprios por imobiliária.
-- Conectar formulários de contato ao CRM, vinculando o interessado ao imóvel exibido.
-- Garantir que somente imóveis publicados/ativos sejam expostos publicamente.
+- Disponível na rota pública `/imoveis` e na prévia `/preview/<slug>/imoveis`, com páginas de detalhe correspondentes.
+- Inclui busca, filtros, paginação, galeria e captura de interessados associados ao imóvel.
+- A API só retorna imóveis disponíveis e não expõe endereço completo nem CEP.
 
-**Concluída quando:** visitantes conseguem encontrar e consultar imóveis, enviar interesse e gerar leads associados ao imóvel e à imobiliária corretos.
+**Verificação:** build, TypeScript e lint da storefront; build e lint da API; Prisma validate; 12 testes focados passaram.
 
 ### 2. Painel, propostas e transações
 
@@ -100,9 +99,9 @@ Adaptar as funcionalidades herdadas do Autocarro para a operação de imobiliár
 
 **Concluída quando:** os fluxos imobiliários não dependem de FIPE ou de dados de veículo, dados históricos permanecem íntegros e a documentação corresponde ao produto entregue.
 
-## Ordem de execução
+## Ordem de execução e andamento
 
-1. Vitrine pública de imóveis.
+1. Vitrine pública de imóveis — concluída.
 2. Painel, propostas e transações.
 3. Campanhas e divulgação.
 4. Chat e assistente.

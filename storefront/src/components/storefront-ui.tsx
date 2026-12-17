@@ -87,6 +87,24 @@ export interface StorefrontVehicle {
   photos: Array<{ type: string; url: string; position: number; width?: number | null; height?: number | null }>;
 }
 
+export interface StorefrontProperty {
+  slug: string;
+  title: string;
+  propertyType: 'APARTMENT' | 'HOUSE' | 'LAND' | 'COMMERCIAL' | 'RURAL' | 'OTHER';
+  transactionType: 'SALE' | 'RENT';
+  status: string;
+  price: number;
+  areaM2: number | null;
+  bedrooms: number;
+  bathrooms: number;
+  parkingSpaces: number;
+  description: string | null;
+  neighborhood: string | null;
+  city: string | null;
+  state: string | null;
+  photos: Array<{ url: string; position: number; width: number | null; height: number | null }>;
+}
+
 interface ShowroomProps {
   store: StorefrontLayout;
   vehicles: StorefrontVehicle[];
@@ -198,7 +216,7 @@ function addressLines(value: unknown) {
   return [street, neighborhood, city, read('zipCode') && `CEP ${read('zipCode')}`].filter(Boolean);
 }
 
-function storeStyle(store: StorefrontLayout) {
+export function storeStyle(store: StorefrontLayout) {
   const themeColors: Record<string, { primary: string; secondary: string; accent: string }> = {
     autocarro: { primary: '#1264a3', secondary: '#e8f0f7', accent: '#e7f4f1' },
     modern: { primary: '#0d6efd', secondary: '#e9ecef', accent: '#fff3cd' },
@@ -275,14 +293,16 @@ function StoreHeader({ store, basePath, catalogMode = false, appearance = 'stand
   );
 }
 
-function StoreContactForm({
+export function StoreContactForm({
   store,
   vehicleSlug,
+  propertySlug,
   title,
   description,
 }: {
   store: StorefrontLayout;
   vehicleSlug?: string;
+  propertySlug?: string;
   title?: string | null;
   description?: string | null;
 }) {
@@ -290,7 +310,11 @@ function StoreContactForm({
     name: '',
     email: '',
     phone: '',
-    message: vehicleSlug ? 'Tenho interesse neste veículo. Gostaria de receber mais informações.' : '',
+    message: vehicleSlug
+      ? 'Tenho interesse neste veículo. Gostaria de receber mais informações.'
+      : propertySlug
+        ? 'Tenho interesse neste imóvel. Gostaria de receber mais informações.'
+        : '',
     website: '',
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -309,15 +333,15 @@ function StoreContactForm({
       const response = await fetch(`/api/public/merchants/${encodeURIComponent(store.slug)}/contacts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, vehicleSlug }),
+        body: JSON.stringify({ ...form, vehicleSlug, propertySlug }),
       });
       const result = await response.json().catch(() => null) as { message?: string; emailStatus?: 'sent' | 'not_configured' | 'failed' } | null;
       if (!response.ok) throw new Error(result?.message || 'Não foi possível enviar sua mensagem. Tente novamente.');
 
       if (result?.emailStatus === 'sent') {
-        setFeedback({ type: 'success', text: 'Mensagem registrada e encaminhada por e-mail para a loja.' });
+        setFeedback({ type: 'success', text: 'Mensagem registrada e encaminhada por e-mail para a imobiliária.' });
       } else {
-        setFeedback({ type: 'partial', text: 'Mensagem registrada nos leads da loja. A notificação por e-mail está indisponível no momento.' });
+        setFeedback({ type: 'partial', text: 'Mensagem registrada nos interessados da imobiliária. A notificação por e-mail está indisponível no momento.' });
       }
       setForm({ name: '', email: '', phone: '', message: '', website: '' });
     } catch (cause) {
@@ -1060,9 +1084,9 @@ export function StorefrontPreview() {
     <main className="preview-gate">
       <div className="preview-gate-content">
         <span className="preview-gate-icon"><Store className="size-6" /></span>
-        <span className="section-eyebrow">Vitrine pública</span>
-        <h1>Prévia de uma revenda</h1>
-        <p>Informe o slug da loja para abrir a Vitrine inicial.</p>
+        <span className="section-eyebrow">Vitrine imobiliária</span>
+        <h1>Prévia de uma imobiliária</h1>
+        <p>Informe o slug da imobiliária para abrir sua vitrine de imóveis.</p>
         <form onSubmit={submit} className="preview-gate-form">
           <input value={slug} onChange={event => setSlug(event.target.value)} placeholder="ex.: loja-matriz" aria-label="Slug da revenda" required />
           <button type="submit" className="button-primary">Abrir <ArrowRight className="size-4" /></button>

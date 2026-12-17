@@ -17,6 +17,7 @@ import { LeadsModule } from './modules/leads/leads.module';
 import { PublicContactsModule } from './modules/public-contacts/public-contacts.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { PropertiesModule } from './modules/properties/properties.module';
+import { PublicPropertiesModule } from './modules/public-properties/public-properties.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { PropertiesModule } from './modules/properties/properties.module';
     PublicContactsModule,
     ChatModule,
     PropertiesModule,
+    PublicPropertiesModule,
   ],
 })
 export class AppModule {}

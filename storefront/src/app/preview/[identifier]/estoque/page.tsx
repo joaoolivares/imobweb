@@ -1,30 +1,15 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
-import { Showroom, StorefrontLoading } from '@/components/storefront-ui';
-import { getStorefrontData, getStoreMetadata } from '@/lib/storefront-api';
+import { redirect } from 'next/navigation';
+import { StorefrontLoading } from '@/components/storefront-ui';
 
 type Props = { params: Promise<{ identifier: string }> };
 
-async function PreviewInventory({ params }: Props) {
+async function PreviewInventoryAliasContent({ params }: Props) {
   const { identifier } = await params;
-  const data = await getStorefrontData(identifier);
-  if (!data) notFound();
-
-  return (
-    <Showroom
-      store={data.store}
-      vehicles={data.vehicles}
-      basePath={`/preview/${encodeURIComponent(identifier)}`}
-      inventoryMode="catalog"
-    />
-  );
+  redirect(`/preview/${encodeURIComponent(identifier)}/imoveis`);
+  return null;
 }
 
-export default function PreviewInventoryPage({ params }: Props) {
-  return <Suspense fallback={<StorefrontLoading />}><PreviewInventory params={params} /></Suspense>;
-}
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return getStoreMetadata((await params).identifier);
+export default function PreviewInventoryAliasPage(props: Props) {
+  return <Suspense fallback={<StorefrontLoading />}><PreviewInventoryAliasContent {...props} /></Suspense>;
 }

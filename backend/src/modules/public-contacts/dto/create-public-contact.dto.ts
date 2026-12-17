@@ -28,5 +28,10 @@ export class CreatePublicContactDto {
   @IsString()
   @IsOptional()
   @MaxLength(200)
+  propertySlug?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(200)
   website?: string;
 }

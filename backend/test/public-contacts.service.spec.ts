@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../src/database/prisma.service';
 import { PublicContactMailerService } from '../src/modules/public-contacts/public-contact-mailer.service';
 import { PublicContactsService } from '../src/modules/public-contacts/public-contacts.service';
@@ -11,6 +11,13 @@ describe('PublicContactsService', () => {
     users: [{ email: 'owner@loja.com.br' }],
   };
   const vehicle = { id: 'vehicle-1', brand: 'Honda', model: 'Civic', year: 2024, price: 15000000 };
+  const property = {
+    id: 'property-1',
+    title: 'Apartamento Centro',
+    propertyType: 'APARTMENT',
+    transactionType: 'SALE',
+    price: 25000000,
+  };
   const contact = {
     name: 'Pessoa Visitante',
     email: 'visitante@example.com',
@@ -21,6 +28,7 @@ describe('PublicContactsService', () => {
 
   let tenantFindFirst: jest.Mock;
   let vehicleFindFirst: jest.Mock;
+  let propertyFindFirst: jest.Mock;
   let leadCreate: jest.Mock;
   let sendContactNotification: jest.Mock;
   let service: PublicContactsService;
@@ -28,11 +36,13 @@ describe('PublicContactsService', () => {
   beforeEach(() => {
     tenantFindFirst = jest.fn().mockResolvedValue(tenant);
     vehicleFindFirst = jest.fn().mockResolvedValue(vehicle);
+    propertyFindFirst = jest.fn().mockResolvedValue(property);
     leadCreate = jest.fn().mockResolvedValue({ id: 'lead-1' });
     sendContactNotification = jest.fn().mockResolvedValue('sent');
     const prisma = {
       tenant: { findFirst: tenantFindFirst },
       vehicle: { findFirst: vehicleFindFirst },
+      property: { findFirst: propertyFindFirst },
       lead: { create: leadCreate },
     } as unknown as PrismaService;
     const mailer = { sendContactNotification } as unknown as PublicContactMailerService;
@@ -130,5 +140,61 @@ describe('PublicContactsService', () => {
     await expect(service.create('loja-um', contact)).rejects.toBeInstanceOf(NotFoundException);
     expect(leadCreate).not.toHaveBeenCalled();
     expect(sendContactNotification).not.toHaveBeenCalled();
+  });
+
+  it('saves a tenant-scoped property inquiry and includes the property in the notification', async () => {
+    const propertyContact = {
+      ...contact,
+      message: 'Gostaria de agendar uma visita.',
+      vehicleSlug: undefined,
+      propertySlug: 'apartamento-centro',
+    };
+
+    await service.create('loja-um', propertyContact);
+
+    expect(propertyFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenantId: tenant.id,
+          publicSlug: propertyContact.propertySlug,
+          status: 'AVAILABLE',
+        },
+      })
+    );
+    expect(leadCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          tenantId: tenant.id,
+          propertyId: property.id,
+          source: 'WEBSITE_CONTACT',
+        }),
+      })
+    );
+    expect(sendContactNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ property, vehicle: undefined })
+    );
+  });
+
+  it('rejects a property that is unavailable or not in the requested tenant', async () => {
+    propertyFindFirst.mockResolvedValue(null);
+
+    await expect(
+      service.create('loja-um', {
+        ...contact,
+        vehicleSlug: undefined,
+        propertySlug: 'private-home',
+      })
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(leadCreate).not.toHaveBeenCalled();
+    expect(sendContactNotification).not.toHaveBeenCalled();
+  });
+
+  it('does not allow public contacts to link both a vehicle and a property', async () => {
+    await expect(
+      service.create('loja-um', { ...contact, propertySlug: 'apartamento-centro' })
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(vehicleFindFirst).not.toHaveBeenCalled();
+    expect(propertyFindFirst).not.toHaveBeenCalled();
+    expect(leadCreate).not.toHaveBeenCalled();
   });
 });

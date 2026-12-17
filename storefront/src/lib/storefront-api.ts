@@ -1,6 +1,10 @@
 import { headers } from 'next/headers';
 import type { Metadata } from 'next';
-import type { StorefrontLayout, StorefrontVehicle } from '@/components/storefront-ui';
+import type {
+  StorefrontLayout,
+  StorefrontProperty,
+  StorefrontVehicle,
+} from '@/components/storefront-ui';
 
 const API_BASE_URL = (process.env.STOREFRONT_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 
@@ -15,6 +19,35 @@ export interface StorefrontVehicleData {
   relatedVehicles: StorefrontVehicle[];
 }
 
+export interface StorefrontPropertyFilters {
+  page?: number;
+  limit?: number;
+  propertyType?: StorefrontProperty['propertyType'];
+  transactionType?: StorefrontProperty['transactionType'];
+  city?: string;
+  neighborhood?: string;
+  search?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  minBedrooms?: number;
+  minArea?: number;
+  maxArea?: number;
+}
+
+export interface StorefrontPropertyListData {
+  data: StorefrontProperty[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface StorefrontPropertyData {
+  store: StorefrontLayout;
+  property: StorefrontProperty;
+  relatedProperties: StorefrontProperty[];
+}
+
 async function fetchPublic<T>(path: string): Promise<{ response: Response; data: T | null }> {
   const response = await fetch(`${API_BASE_URL}${path}`, { cache: 'no-store' });
   if (!response.ok) return { response, data: null };
@@ -22,7 +55,7 @@ async function fetchPublic<T>(path: string): Promise<{ response: Response; data:
 }
 
 export async function getStoreMetadata(identifier: string | null): Promise<Metadata> {
-  if (!identifier) return { title: 'Vitrine', description: 'Encontre veículos disponíveis.' };
+  if (!identifier) return { title: 'Vitrine', description: 'Encontre imóveis disponíveis.' };
   const { data } = await fetchPublic<StorefrontLayout>(
     `/public/merchants/${encodeURIComponent(identifier)}/layout`
   ).catch(() => ({ data: null }));
@@ -34,8 +67,97 @@ export async function getStoreMetadata(identifier: string | null): Promise<Metad
     description:
       typeof seoDescription === 'string' && seoDescription.trim()
         ? seoDescription
-        : `Veículos disponíveis em ${data.displayName}.`,
+        : `Imóveis disponíveis em ${data.displayName}.`,
     ...(data.branding.faviconUrl ? { icons: { icon: data.branding.faviconUrl } } : {}),
+  };
+}
+
+export async function getStorefrontLayout(identifier: string): Promise<StorefrontLayout | null> {
+  const result = await fetchPublic<StorefrontLayout>(
+    `/public/merchants/${encodeURIComponent(identifier)}/layout`
+  );
+  if (result.response.status === 404) return null;
+  if (!result.response.ok || !result.data) {
+    throw new Error(`Não foi possível carregar a identidade da imobiliária (HTTP ${result.response.status}).`);
+  }
+  return result.data;
+}
+
+export async function getStorefrontProperties(
+  identifier: string,
+  filters: StorefrontPropertyFilters = {}
+): Promise<StorefrontPropertyListData> {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') search.set(key, String(value));
+  }
+  const queryString = search.toString();
+  const query = queryString ? `?${queryString}` : '';
+  const result = await fetchPublic<StorefrontPropertyListData>(
+    `/public/merchants/${encodeURIComponent(identifier)}/properties${query}`
+  );
+  if (!result.response.ok || !result.data) {
+    throw new Error(`Não foi possível carregar os imóveis públicos (HTTP ${result.response.status}).`);
+  }
+  return result.data;
+}
+
+export async function getStorefrontPropertyData(
+  identifier: string,
+  propertySlug: string
+): Promise<StorefrontPropertyData | null> {
+  const encodedIdentifier = encodeURIComponent(identifier);
+  const encodedSlug = encodeURIComponent(propertySlug);
+  const [store, propertyResult, relatedProperties] = await Promise.all([
+    getStorefrontLayout(identifier),
+    fetchPublic<StorefrontProperty>(
+      `/public/merchants/${encodedIdentifier}/properties/${encodedSlug}`
+    ),
+    getStorefrontProperties(identifier, { limit: 12 }),
+  ]);
+  if (!store) return null;
+  if (propertyResult.response.status === 404) return null;
+  if (!propertyResult.response.ok || !propertyResult.data) {
+    throw new Error(`Não foi possível carregar o imóvel público (HTTP ${propertyResult.response.status}).`);
+  }
+
+  const related = relatedProperties.data
+    .filter(property => property.slug !== propertyResult.data?.slug)
+    .sort((first, second) =>
+      Number(second.city === propertyResult.data?.city)
+      + Number(second.propertyType === propertyResult.data?.propertyType)
+      - Number(first.city === propertyResult.data?.city)
+      - Number(first.propertyType === propertyResult.data?.propertyType)
+    )
+    .slice(0, 3);
+
+  return { store, property: propertyResult.data, relatedProperties: related };
+}
+
+export async function getStorefrontPropertyMetadata(
+  identifier: string,
+  propertySlug: string
+): Promise<Metadata> {
+  const [store, propertyResult] = await Promise.all([
+    getStorefrontLayout(identifier),
+    fetchPublic<StorefrontProperty>(
+      `/public/merchants/${encodeURIComponent(identifier)}/properties/${encodeURIComponent(propertySlug)}`
+    ),
+  ]);
+  if (!store || propertyResult.response.status === 404) {
+    return getStoreMetadata(identifier);
+  }
+  if (!propertyResult.response.ok || !propertyResult.data) {
+    throw new Error(`Não foi possível carregar os metadados do imóvel (HTTP ${propertyResult.response.status}).`);
+  }
+
+  const property = propertyResult.data;
+  return {
+    title: `${property.title} | ${store.displayName}`,
+    description:
+      property.description?.trim().slice(0, 160)
+      || `${property.title} em ${[property.neighborhood, property.city, property.state].filter(Boolean).join(' - ')}.`,
+    ...(store.branding.faviconUrl ? { icons: { icon: store.branding.faviconUrl } } : {}),
   };
 }
 

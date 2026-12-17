@@ -1,5 +1,11 @@
-import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { LeadStatus, Prisma, VehicleStatus } from '@prisma/client';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { LeadStatus, Prisma, PropertyStatus, VehicleStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { CreatePublicContactDto } from './dto/create-public-contact.dto';
 import { ContactEmailResult, PublicContactMailerService } from './public-contact-mailer.service';
@@ -21,6 +27,9 @@ export class PublicContactsService {
   async create(identifier: string, dto: CreatePublicContactDto, clientIp = 'unknown') {
     if (dto.website?.trim()) {
       return { accepted: true, leadId: null, emailStatus: 'not_configured' as ContactEmailResult };
+    }
+    if (dto.vehicleSlug && dto.propertySlug) {
+      throw new BadRequestException('A contact can be linked to either a vehicle or a property.');
     }
 
     const normalizedIdentifier = identifier.trim().toLowerCase();
@@ -46,6 +55,13 @@ export class PublicContactsService {
 
     let vehicle: { id: string; brand: string; model: string; year: number; price: number } | null =
       null;
+    let property: {
+      id: string;
+      title: string;
+      propertyType: string;
+      transactionType: string;
+      price: number;
+    } | null = null;
     if (dto.vehicleSlug) {
       vehicle = await this.prisma.vehicle.findFirst({
         where: {
@@ -57,11 +73,29 @@ export class PublicContactsService {
       });
       if (!vehicle) throw new NotFoundException('Vehicle not found in this store');
     }
+    if (dto.propertySlug) {
+      property = await this.prisma.property.findFirst({
+        where: {
+          tenantId: tenant.id,
+          publicSlug: dto.propertySlug,
+          status: PropertyStatus.AVAILABLE,
+        },
+        select: {
+          id: true,
+          title: true,
+          propertyType: true,
+          transactionType: true,
+          price: true,
+        },
+      });
+      if (!property) throw new NotFoundException('Property not found in this store');
+    }
 
     const lead = await this.prisma.lead.create({
       data: {
         tenantId: tenant.id,
         vehicleId: vehicle?.id,
+        propertyId: property?.id,
         name: dto.name.trim(),
         email: dto.email.trim().toLowerCase(),
         phone: dto.phone?.trim() || null,
@@ -84,6 +118,7 @@ export class PublicContactsService {
           senderPhone: dto.phone?.trim(),
           message: dto.message.trim(),
           vehicle: vehicle ?? undefined,
+          property: property ?? undefined,
         })
       : 'not_configured';
 

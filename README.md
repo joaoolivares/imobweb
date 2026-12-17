@@ -8,6 +8,12 @@ O painel permite cadastrar, listar, pesquisar, editar e excluir imóveis por imo
 
 O acesso aos imóveis respeita o tenant da sessão. Para aplicar o schema novo em um banco existente, execute as migrations pelo processo padrão do ambiente (`prisma migrate deploy`)."
 
+## Vitrine pública de imóveis
+
+Imobiliárias podem exibir imóveis disponíveis na página pública `/imoveis` e em `/preview/<slug>/imoveis`. A vitrine oferece busca, filtros por tipo, finalidade, localização, preço, quartos e área, paginação, detalhes do imóvel e galeria de fotos. Imóveis indisponíveis e endereço completo/CEP não são expostos.
+
+O formulário da página do imóvel cria um interessado no CRM associado ao imóvel e à imobiliária. A API pública usa `/public/merchants/:identifier/properties` para listagem e `/public/merchants/:identifier/properties/:slug` para detalhes."
+
 ## Desenvolvimento com Docker
 
 Requer Docker Desktop com o mecanismo Linux/WSL 2 iniciado. Se o Docker Desktop informar que falta o WSL, instale o componente com `wsl --install --no-distribution` em um terminal PowerShell como administrador e reinicie o Windows.
